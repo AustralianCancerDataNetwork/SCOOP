@@ -3,6 +3,8 @@ name = "onco-scoop"
 dynamic = ["version"]
 description = "Generate synthetic oncology cohorts with HemOnc-guided treatment schedules and OMOP CDM export."
 readme = "README.md"
+license = "CC-BY-NC-SA-4.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "hemonc-alchemy[duckdb,omop]>=0.6.2,<0.7",
@@ -13,6 +15,12 @@ dependencies = [
     "pydantic>=2.12.3",
     "python-dotenv>=1.2.1",
     "pyyaml>=6.0.3",
+    # <2.0.59: SQLAlchemy 2.0.59 (2026-12-04) rejects the __[SCHEMA_...] placeholder
+    # that duckdb-sqlalchemy renders inside DEFAULT nextval(...) for autoincrement
+    # keys under schema_translate_map, so DuckDB bootstrap fails. hemonc-alchemy
+    # 0.6.2 and oa-configurator 2.1.0 do not cap it. Lift once duckdb-sqlalchemy
+    # quotes the sequence name without render_literal_value.
+    "sqlalchemy>=2.0.45,<2.0.59",
 ]
 
 [project.optional-dependencies]
@@ -51,7 +59,7 @@ scoop-lint-profile-components = "scoop.protocols.hemonc.component_lint:main"
 python-preference = "managed"
 
 [build-system]
-requires = ["setuptools>=64", "setuptools-scm>=8"]
+requires = ["setuptools>=77", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools_scm]
