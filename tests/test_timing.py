@@ -2,9 +2,14 @@ from __future__ import annotations
 
 import random
 from datetime import date
+from pathlib import Path
 
-from scoop.guidelines.graph import NumericDistribution
+import yaml
+
+from scoop.guidelines.graph import NumericDistribution, TransformationGraph
 from scoop.schedule.timing import random_date
+
+PROFILES_ROOT = Path(__file__).resolve().parents[1] / "scoop" / "profiles"
 
 
 def test_random_date_repeats_for_a_seed() -> None:
@@ -25,3 +30,14 @@ def test_numeric_distribution_rounds_configured_and_default_decimals() -> None:
         value = distribution.sample(random.Random(7))
 
         assert value == round(value, expected_places)
+
+
+def test_profile_yaml_decimals_reach_the_sampled_weight() -> None:
+    raw = yaml.safe_load((PROFILES_ROOT / "nsclc" / "nsclc.yaml").read_text())
+    graph = TransformationGraph.model_validate(raw["graph"])
+    weight = graph.nodes["person.weight"]
+
+    assert weight.built_distribution.decimals == 1
+    for seed in range(20):
+        value = weight.built_distribution.sample(random.Random(seed))
+        assert value == round(value, 1)

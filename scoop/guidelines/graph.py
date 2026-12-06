@@ -316,6 +316,7 @@ class NumericNode(BaseGraphNode):
     min_value: Optional[float] = None
     max_value: Optional[float] = None
     as_int: bool = False
+    decimals: int | None = None
 
     @field_validator("sd")
     @classmethod
@@ -332,6 +333,7 @@ class NumericNode(BaseGraphNode):
             min_value=self.min_value,
             max_value=self.max_value,
             as_int=self.as_int,
+            decimals=self.decimals,
         )
         return self
     
