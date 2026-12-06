@@ -2,16 +2,18 @@
 Person class and labelled distribution logic
 """
 from __future__ import annotations
+
 import logging
-from typing import TYPE_CHECKING, Any
+from typing import Any
+
 from pydantic import Field, model_validator
-from datetime import date
-from scoop.patients.transforms import TransformableBase
-from scoop.vocabulary.gateway import get_active_vocabulary_mappers
+
 from scoop.patients.ids import person_id_seq
+from scoop.patients.transforms import TransformableBase
+from scoop.profiles.context import reference_date_for_simulation
+from scoop.vocabulary.gateway import get_active_vocabulary_mappers
+
 from ..export.omop import OmopExportBundle
-if TYPE_CHECKING:
-    from .build import make_condition_occurrence
 
 logger = logging.getLogger(__name__)
 
@@ -52,7 +54,7 @@ class Person(TransformableBase):
     graph_sample: dict[str, Any] | None = Field(default=None, exclude=True, repr=False)
     auto_create_condition: bool = Field(default=True, exclude=True, repr=False)
 
-    condition: 'Condition_Occurrence | None' = None
+    condition: Condition_Occurrence | None = None
 
     @model_validator(mode="after")
     def _attach_condition(self):
@@ -60,7 +62,7 @@ class Person(TransformableBase):
         Runs after Person is initialised. Automatically attach a Condition_Occurrence.
         """
         logger.debug(f"Initialised Person[{self.person_id}] age={self.age} sex={self.sex}")
-        from .build import make_condition_occurrence  
+        from .build import make_condition_occurrence
         if self.condition is None and self.auto_create_condition:
             self.condition = make_condition_occurrence(person=self, graph_sample=self.graph_sample)
             logger.debug(f"Attached Condition_Occurrence to Person[{self.person_id}]")
@@ -73,7 +75,7 @@ class Person(TransformableBase):
     __base_transformations__ = {
         "year_of_birth": {
             "inputs": ["age"],
-            "transform": lambda p: date.today().year - p.age,
+            "transform": lambda p: p._year_of_birth(),
             "drop": True,
         },
         "gender_concept_id": {
@@ -93,12 +95,27 @@ class Person(TransformableBase):
         },
     }
 
+    def _year_of_birth(self) -> int:
+        if self.condition is not None:
+            from .condition_occurrence import _condition_start_date
+
+            diagnosis_date = _condition_start_date(self.condition)
+            if diagnosis_date is None:
+                raise ValueError(
+                    "Cannot calculate year_of_birth: the attached condition has "
+                    "no resolvable diagnosis date."
+                )
+            return diagnosis_date.year - self.age
+
+        # People without an attached condition use the configured reference year.
+        return reference_date_for_simulation().year - self.age
+
     def to_omop_row(self):
         from omop_alchemy.cdm import model as omop_model
 
         return omop_model.Person(
             person_id=self.person_id,
-            year_of_birth=date.today().year - self.age,
+            year_of_birth=self._year_of_birth(),
             gender_concept_id=_gender_concept_id(self.sex),
             race_concept_id=_race_concept_id(self.race),
             ethnicity_concept_id=_ethnicity_concept_id(self.ethnicity),
@@ -120,4 +137,5 @@ class Person(TransformableBase):
 
     
 from scoop.patients.condition_occurrence import Condition_Occurrence
+
 Person.model_rebuild()

@@ -42,10 +42,12 @@ class NumericDistribution(BaseDistribution):
     min_value: Optional[float] = None
     max_value: Optional[float] = None
     as_int: bool = False
+    decimals: int | None = None
     kind: Literal["numeric"] = "numeric"
 
     def sample(self, rng: random.Random | None = None) -> int | float:
-        rng = rng or random
+        if rng is None:
+            raise ValueError("NumericDistribution.sample requires an explicit RNG.")
         # Uniform if no sd
         if not self.sd:
             if self.min_value is None or self.max_value is None:
@@ -60,7 +62,9 @@ class NumericDistribution(BaseDistribution):
         if self.max_value is not None:
             val = min(self.max_value, val)
 
-        return int(val) if self.as_int else val
+        if self.as_int:
+            return int(val)
+        return round(val, self.decimals) if self.decimals is not None else round(val, 6)
     
 
     def __repr__(self) -> str:
@@ -71,6 +75,8 @@ class NumericDistribution(BaseDistribution):
             parts.append(f"range=[{self.min_value},{self.max_value}]")
         if self.as_int:
             parts.append("int")
+        if self.decimals is not None:
+            parts.append(f"decimals={self.decimals}")
 
         name = f"{self.name}: " if self.name else ""
         return f"<NumericDistribution {name}{', '.join(parts)}>"
@@ -93,7 +99,8 @@ class DiscreteDistribution(BaseDistribution):
         return v
 
     def sample(self, rng: random.Random | None = None) -> Union[int, float, str]:
-        rng = rng or random
+        if rng is None:
+            raise ValueError("DiscreteDistribution.sample requires an explicit RNG.")
         vals, weights = zip(*self.probs.items())
         return rng.choices(vals, weights=weights, k=1)[0]
     
@@ -167,7 +174,10 @@ class ConditionalDiscreteDistribution(BaseDistribution):
         parent_values: Dict[str, Any],
         rng: random.Random | None = None,
     ) -> Any:
-        rng = rng or random
+        if rng is None:
+            raise ValueError(
+                "ConditionalDiscreteDistribution.sample_given requires an explicit RNG."
+            )
         probs = self.get_probs(parent_values)
         vals, weights = zip(*probs.items())
         return rng.choices(vals, weights=weights, k=1)[0]
@@ -306,6 +316,7 @@ class NumericNode(BaseGraphNode):
     min_value: Optional[float] = None
     max_value: Optional[float] = None
     as_int: bool = False
+    decimals: int | None = None
 
     @field_validator("sd")
     @classmethod
@@ -322,6 +333,7 @@ class NumericNode(BaseGraphNode):
             min_value=self.min_value,
             max_value=self.max_value,
             as_int=self.as_int,
+            decimals=self.decimals,
         )
         return self
     
@@ -689,6 +701,8 @@ class TransformationGraph(BaseModel):
         If ``initial_state`` provides values for some nodes, those values are
         treated as inherited upstream state and are not resampled.
         """
+        if rng is None:
+            raise ValueError("TransformationGraph.sample_one requires an explicit RNG.")
         sampled: Dict[str, Any] = dict(initial_state or {})
 
         for name in self.order:

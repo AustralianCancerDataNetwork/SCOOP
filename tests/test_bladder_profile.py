@@ -1,3 +1,4 @@
+import random
 import unittest
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from scoop.profiles.manifest import (
 )
 from scoop.patients.treatment_episode import extract_active_treatment_endpoints
 from scoop.vocabulary.gateway import DefaultVocabularyGateway
+from seeded_sampling import seeded_graph_samples
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,8 +95,7 @@ class BladderProfileTests(unittest.TestCase):
         }
 
         seen = set()
-        for _ in range(200):
-            sampled = graph.sample_one()
+        for sampled in seeded_graph_samples(graph, 200):
             self.assertEqual(extract_active_treatment_endpoints(sampled), [])
             seen.add(sampled["condition_episode.pathway"])
 
@@ -106,7 +107,10 @@ class BladderProfileTests(unittest.TestCase):
         graph = load_transformation_graph(str(BLADDER_DIR / "bladder_nmibc.yaml"))
 
         sampled = graph.sample_one(
-            initial_state={"condition_episode.nmibc_risk_group": "low_intermediate_risk"}
+            initial_state={
+                "condition_episode.nmibc_risk_group": "low_intermediate_risk"
+            },
+            rng=random.Random(0),
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -117,7 +121,7 @@ class BladderProfileTests(unittest.TestCase):
             initial_state={
                 "condition_episode.nmibc_risk_group": "bcg_unresponsive",
                 "condition_episode.cystectomy_eligibility": "ineligible",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -132,7 +136,7 @@ class BladderProfileTests(unittest.TestCase):
         sampled = graph.sample_one(
             initial_state={
                 "condition_episode.local_therapy_strategy": "trimodality",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -144,7 +148,7 @@ class BladderProfileTests(unittest.TestCase):
                 "condition_episode.local_therapy_strategy": "cystectomy",
                 "condition_episode.post_cystectomy_high_risk": "no",
                 "condition_episode.cisplatin_eligibility": "eligible",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -159,7 +163,7 @@ class BladderProfileTests(unittest.TestCase):
         sampled = graph.sample_one(
             initial_state={
                 "condition_episode.platinum_eligibility": "ineligible",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -172,7 +176,7 @@ class BladderProfileTests(unittest.TestCase):
                 "condition_episode.cisplatin_eligibility": "eligible",
                 "condition_episode.platinum_response": "responder",
                 "condition_episode.maintenance_avelumab_eligibility": "eligible",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -188,7 +192,7 @@ class BladderProfileTests(unittest.TestCase):
             initial_state={
                 "condition_occurrence.fgfr2_3_alteration": "altered",
                 "condition_episode.post_platinum_choice_fgfr_altered": "erdafitinib",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -199,7 +203,7 @@ class BladderProfileTests(unittest.TestCase):
             initial_state={
                 "condition_occurrence.fgfr2_3_alteration": "wildtype",
                 "condition_episode.post_platinum_choice_standard": "enfortumab_vedotin",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),

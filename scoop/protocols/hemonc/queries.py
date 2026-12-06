@@ -633,7 +633,16 @@ def get_base_sigs_df(
     categorised = categorise_components(components)
     valid_groups_subquery = get_siggroup_identifying_subquery(comp_reqs, categorised)
     sigs_for_valid_groups_subquery= subquery_sigs_valid_groups(valid_groups_subquery, models)
-    stmt = sa.select(sigs_for_valid_groups_subquery, models.Sigs).join(models.Sigs, models.Sigs.id==sigs_for_valid_groups_subquery.c.id)
+    stmt = (
+        sa.select(sigs_for_valid_groups_subquery, models.Sigs)
+        .join(models.Sigs, models.Sigs.id == sigs_for_valid_groups_subquery.c.id)
+        .order_by(
+            models.Sigs.id,
+            sigs_for_valid_groups_subquery.c.single_study,
+            sigs_for_valid_groups_subquery.c.matched_phase,
+            sigs_for_valid_groups_subquery.c.matched_variant_cui,
+        )
+    )
     return pd.DataFrame(session.execute(stmt).unique())
 
 

@@ -12,7 +12,8 @@ class LiveDatabaseTestCase(unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         try:
-            with get_omop_engine().connect():
+            cls.omop_engine = get_omop_engine()
+            with cls.omop_engine.connect():
                 pass
             _, resolved = get_hemonc_context()
             cls.engine = create_hemonc_engine(resolved)
@@ -31,4 +32,6 @@ class LiveDatabaseTestCase(unittest.TestCase):
             cls.session.close()
         if hasattr(cls, "engine"):
             cls.engine.dispose()
+        if hasattr(cls, "omop_engine"):
+            cls.omop_engine.dispose()
         super().tearDownClass()

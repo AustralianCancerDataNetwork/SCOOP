@@ -39,16 +39,17 @@ class BaseRandomSampler(BaseModel):
     Auto-rescues low>high w/ warning,
     and handles lazy, type-aware local pseudorandom sampling.
     """
-    seed: int | None
+    seed: int
 
     _engine_seed: int = PrivateAttr()
     _rng: random.Random | None = PrivateAttr(default=None)
 
     def model_post_init(self, context:Any) -> None:
-        if self.seed is not None:
-            self._engine_seed = self.seed
-        else:
-            self._engine_seed = random.SystemRandom().randint(0, 2**32 - 1)
+        if self.seed is None:
+            raise ValueError(
+                "A seed is required for reproducible schedule sampling."
+            )
+        self._engine_seed = self.seed
 
     @property
     def _engine(self) -> random.Random:
@@ -162,10 +163,10 @@ class Duration(BaseRandomSampler):
 
 # This is useful for ComponentPart population of duration and dose info
 # whose presense is not guaranteed
-def try_attribute(fn, arg):
-    """Tries to return fn(arg) result """
+def try_attribute(fn, arg, *args):
+    """Return ``fn`` result, or ``None`` when source fields are unavailable."""
     try:
-        return fn(arg)
+        return fn(arg, *args)
     except (ValidationError, AttributeError, TypeError):
         return None
 
@@ -194,7 +195,7 @@ class ComponentPart(BaseModel):
     source_sig_id: int | None = None
 
     @classmethod
-    def from_sig(cls, sig):
+    def from_sig(cls, sig, seed: int):
         part_text = sig.step_number
         part_numbers = re.findall(r"\d+", part_text)
         return cls(component=Component.from_sig(sig),
@@ -203,7 +204,7 @@ class ComponentPart(BaseModel):
                    route=sig.route, route_cui=sig.route_cui,
                    frequency=sig.frequency,
                    frequency_cui=sig.frequency_cui,
-                   dose_info=try_attribute(DoseRule.from_sig, sig),
+                   dose_info=try_attribute(DoseRule.from_sig, sig, seed),
                    duration=try_attribute(Duration.from_sig, sig),
                    role=getattr(sig, "component_role", ""),
                    class_field=getattr(sig, "class_field", "") or "",
@@ -343,9 +344,9 @@ class SigSchedule(BaseModel):
     cycle_window: CycleWindow
     other_info: OtherSigInfo
     @classmethod
-    def from_sig(cls, sig, seed: int | None = None):
+    def from_sig(cls, sig, seed: int):
         return cls(day_pattern=DayPattern.from_sig(sig),
-                   component_part= ComponentPart.from_sig(sig),
+                   component_part= ComponentPart.from_sig(sig, seed),
                    cycle_window = CycleWindow.from_sig(sig, seed),
                    other_info = OtherSigInfo.from_sig(sig))
 
@@ -407,10 +408,18 @@ class CycleSet(BaseRandomSampler):
     @classmethod
     def from_siglist(cls, siglist: list, cycle_set_seed: int | None = None,
                      sig_schedule_seeds: list[int] | None = None) -> "CycleSet":
-        if sig_schedule_seeds:
-            sig_schedules = [SigSchedule.from_sig(sig, seed) for sig, seed in zip(siglist, sig_schedule_seeds)]
-        else:
-            sig_schedules = [SigSchedule.from_sig(sig) for sig in siglist]
+        if cycle_set_seed is None:
+            raise ValueError("CycleSet.from_siglist requires an explicit seed.")
+        if sig_schedule_seeds is None:
+            sig_schedule_seeds = [
+                cycle_set_seed + index for index in range(len(siglist))
+            ]
+        if len(sig_schedule_seeds) != len(siglist):
+            raise ValueError("One seed is required for each signature schedule.")
+        sig_schedules = [
+            SigSchedule.from_sig(sig, seed)
+            for sig, seed in zip(siglist, sig_schedule_seeds)
+        ]
         every = set()
         for sig_schedule in sig_schedules:
             every.update(sig_schedule.cycle_window.every)
@@ -474,8 +483,8 @@ class CycleEventValues(BaseModel):
     cycle_length_unit: str
 
     @classmethod
-    def from_sig(cls, sig):
-        return cls(first_cycle=CycleWindow.from_sig(sig).first_event,
+    def from_sig(cls, sig, seed: int):
+        return cls(first_cycle=CycleWindow.from_sig(sig, seed=seed).first_event,
                  cycle_length_lb=sig.cycle_length_lb, cycle_length_ub=sig.cycle_length_ub,
                  cycle_length_unit=sig.cycle_length_unit)
     
@@ -502,12 +511,16 @@ class PhaseSchedule(BaseModel):
     ) -> "PhaseSchedule":
         if not siglist:
             raise ValueError("PhaseSchedule requires at least one signature")
+        if seed is None:
+            raise ValueError(
+                "PhaseSchedule.from_component_sigs requires an explicit seed."
+            )
         if len(siglist)==1:
             cyclesets = [
                 CycleSet.from_siglist(
                     siglist,
                     cycle_set_seed=seed,
-                    sig_schedule_seeds=[seed] if seed is not None else None,
+                    sig_schedule_seeds=[seed],
                 )
             ]
         else:
@@ -517,8 +530,17 @@ class PhaseSchedule(BaseModel):
     @staticmethod
     def _get_CycleSets(siglist, seed: int | None = None):
         """Gets CycleSets iff multiple sigs in siglist"""
-        rng = random.Random(seed) if seed is not None else None
-        sorted_siglist = sorted(siglist, key=lambda sig: CycleEventValues.from_sig(sig))
+        if seed is None:
+            raise ValueError(
+                "PhaseSchedule._get_CycleSets requires an explicit seed."
+            )
+        rng = random.Random(seed)
+        sorted_siglist = sorted(
+            siglist,
+            key=lambda sig: CycleEventValues.from_sig(
+                sig, seed ^ int(getattr(sig, "id", 0) or 0)
+            ),
+        )
         cycleset_siglist = [sorted_siglist[0]]
         cyclesets = []
 
@@ -534,7 +556,9 @@ class PhaseSchedule(BaseModel):
         for i in range(1, len(sorted_siglist)):
             left_sig = sorted_siglist[i-1]
             right_sig = sorted_siglist[i]
-            has_same_cycle_events = CycleEventValues.from_sig(left_sig) == CycleEventValues.from_sig(right_sig)
+            has_same_cycle_events = CycleEventValues.from_sig(
+                left_sig, seed
+            ) == CycleEventValues.from_sig(right_sig, seed)
             if has_same_cycle_events:
                 cycleset_siglist.append(right_sig)
             else:

@@ -105,6 +105,12 @@ uv sync --extra dev
 uv run pytest -q
 ```
 
+Run the live regeneration check against the combined DuckDB and HemOnc snapshot:
+
+```sh
+SCOOP_RUN_REGENERATION=1 OA_CONFIG_PATH=$PWD/data/scoop.duckdb.toml HEMONC_SNAPSHOT=$PWD/data/hemonc-snapshot.sqlite uv run pytest -q tests/test_regeneration.py
+```
+
 ## Licence and attribution
 
 SCOOP is licensed under the [Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International licence](https://creativecommons.org/licenses/by-nc-sa/4.0/) (CC BY-NC-SA 4.0). The full text is in [LICENSE](LICENSE). The licence covers the code, the treatment profiles under `scoop/profiles/`, and the LinkML schemas. Commercial use is not permitted.

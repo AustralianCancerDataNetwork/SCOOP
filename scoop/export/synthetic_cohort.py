@@ -6,7 +6,7 @@ import json
 import sqlite3
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, time
+from datetime import date, datetime, time
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +50,7 @@ _BUNDLE_FIELDS = (
     "episode_events",
 )
 _BATCH_SIZE_DEFAULT = 200
+DEFAULT_REFERENCE_DATE = date(2025, 12, 31)
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,7 @@ class SyntheticCohortOptions:
 
     hemonc_snapshot: Path
     output: Path
+    reference_date: date = DEFAULT_REFERENCE_DATE
     profile_id: str = "nsclc"
     count: int = 10_000
     seed: int = 0
@@ -76,6 +78,7 @@ class _CaseBuildContext:
     max_cycles: int
     episode_type_override: int | None
     sig_cache: dict[int, dict]
+    reference_date: date
 
 
 @dataclass
@@ -126,7 +129,8 @@ def _create_export_tables(engine: sa.Engine) -> None:
             "run_id integer primary key, profile_id text not null, "
             "requested_cases integer not null, seed_start integer not null, "
             "seed_end integer not null, max_cycles integer not null, "
-            "hemonc_snapshot text not null, created_at text not null)"
+            "hemonc_snapshot text not null, created_at text not null, "
+            "reference_date text not null)"
         )
         connection.exec_driver_sql(
             "create table scoop_case_metadata ("
@@ -505,6 +509,10 @@ def _sample_case(seed: int, context: _CaseBuildContext) -> _SampledCase:
         if route.tail_graph_name is None
         else context.runtime.tail_contexts[route.tail_graph_name]
     )
+    active.case_seed = seed
+    active.case_rng_seed = seed
+    active.case_rngs = {}
+    active.reference_date = context.reference_date
     set_active_simulation_context(active)
     sample = route.final_sample
     case = build_case_bundle(sample, include_treatment_episode=True)
@@ -874,6 +882,7 @@ def _write_cases(
             options.max_cycles,
             generation.episode_type_override,
             sig_cache,
+            options.reference_date,
         )
         for index in range(options.count):
             rows, metadata_row, links, concepts, codes = _export_one_case(
@@ -919,7 +928,11 @@ def _finish_database(
     with target_engine.begin() as connection:
         connection.execute(
             sa.text(
-                "insert into scoop_generation_run values (1,:profile,:count,:start,:end,:cycles,:snapshot,datetime('now'))"
+                "insert into scoop_generation_run "
+                "(run_id,profile_id,requested_cases,seed_start,seed_end,max_cycles,"
+                "hemonc_snapshot,created_at,reference_date) "
+                "values (1,:profile,:count,:start,:end,:cycles,:snapshot,"
+                "datetime('now'),:reference_date)"
             ),
             {
                 "profile": options.profile_id,
@@ -928,6 +941,7 @@ def _finish_database(
                 "end": options.seed + options.count - 1,
                 "cycles": options.max_cycles,
                 "snapshot": str(snapshot),
+                "reference_date": options.reference_date.isoformat(),
             },
         )
         connection.exec_driver_sql(

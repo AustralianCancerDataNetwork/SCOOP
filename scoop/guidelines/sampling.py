@@ -6,6 +6,7 @@ from typing import Any, Dict, Mapping
 
 from pydantic import BaseModel, field_validator
 from .graph import BaseDistribution, TransformationGraph
+from scoop.profiles.context import rng_for_case
 
 
 @dataclass(frozen=True)
@@ -137,6 +138,8 @@ class ObjectConfig(BaseModel):
     ) -> Dict[str, BaseDistribution]:
         return v
 
-    def sample(self) -> dict[str, Any]:
-        """Return a sampled attribute dict."""
-        return {k: dist.sample() for k, dist in self.distributions.items()}
+    def sample(self, rng: random.Random | None = None) -> dict[str, Any]:
+        """Return sampled attributes using the explicit or active case RNG."""
+        if rng is None:
+            rng = rng_for_case("graph")
+        return {k: dist.sample(rng=rng) for k, dist in self.distributions.items()}

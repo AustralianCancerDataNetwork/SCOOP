@@ -5,6 +5,7 @@ from typing import Any, ClassVar
 
 from pydantic import BaseModel, Field, model_validator
 
+from scoop.profiles.context import reference_date_for_simulation
 from scoop.vocabulary.gateway import get_active_vocabulary_mappers
 
 from ..export.omop import OmopExportBundle, as_datetime
@@ -40,7 +41,7 @@ def condition_start_date_from_source(condition: Any | None) -> date:
         condition_start_date = _source_value(condition, "condition_start_date")
         if condition_start_date is not None:
             return condition_start_date
-    return date.today()
+    return reference_date_for_simulation()
 
 class Episode_Event(BaseModel):
     """Episode-to-event link row for the OMOP episode_event table."""
@@ -138,7 +139,7 @@ class Episode_Base(TransformableBase):
         return get_active_vocabulary_mappers().episode_mapper(cls._episode_mapper_key)
 
     @classmethod
-    def from_object(cls, source_object: Any, **kwargs: Any) -> "Episode_Base":
+    def from_object(cls, source_object: Any, **kwargs: Any) -> Episode_Base:
         from .condition_episode import Condition_Episode
         from .condition_occurrence import Condition_Occurrence
 

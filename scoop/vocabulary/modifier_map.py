@@ -118,6 +118,7 @@ class ModifierMap:
             stmt = stmt.where(Concept.concept_class_id == self.concept_class_id)
         if self.require_standard:
             stmt = stmt.where(Concept.standard_concept == "S")
+        stmt = stmt.order_by(Concept.concept_id)
 
         with Session(self.engine) as session:
             rows = session.execute(stmt).scalars().all()
@@ -139,10 +140,9 @@ class ModifierMap:
         self,
         label: str,
         *,
-        rng: random.Random | None = None,
+        rng: random.Random,
     ) -> ResolvedModifierConcept:
-        chooser = rng or random
-        return chooser.choice(self.candidates(label))
+        return rng.choice(self.candidates(label))
 
 
 class ModifierMapper:

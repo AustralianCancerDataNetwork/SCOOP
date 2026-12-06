@@ -1,10 +1,15 @@
 from __future__ import annotations
+import random
+from datetime import date
 from typing import Dict, Any, Callable, Optional
 from pydantic import BaseModel
 import logging
 
 logger = logging.getLogger(__name__)
 _ACTIVE_SIMULATION_CONTEXT: Any | None = None
+_CASE_RNG_STREAMS = frozenset(
+    {"diagnosis_date", "modifier", "clinical_field", "graph"}
+)
 
 def set_active_simulation_context(context: Any) -> None:
     global _ACTIVE_SIMULATION_CONTEXT
@@ -12,6 +17,60 @@ def set_active_simulation_context(context: Any) -> None:
 
 def get_active_simulation_context() -> Any | None:
     return _ACTIVE_SIMULATION_CONTEXT
+
+
+def reference_date_for_simulation() -> date:
+    """Return the fixed reference date configured for the active run."""
+
+    context = get_active_simulation_context()
+    reference_date = getattr(context, "reference_date", None)
+    if not isinstance(reference_date, date):
+        raise RuntimeError("A reference date is required for reproducible runs.")
+    return reference_date
+
+
+def require_case_context() -> Any:
+    """Return the active context after validating the seed and fixed date."""
+
+    context = get_active_simulation_context()
+    if context is None:
+        raise RuntimeError("An active simulation context is required to build a patient.")
+    seed = getattr(context, "case_seed", None)
+    if seed is None:
+        raise RuntimeError("A case seed is required to build a patient.")
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise TypeError("The active case seed must be an integer.")
+    reference_date = getattr(context, "reference_date", None)
+    if reference_date is None:
+        raise RuntimeError("A reference date is required to build a patient.")
+    if not isinstance(reference_date, date):
+        raise TypeError("The active reference date must be a date.")
+    return context
+
+
+def seeded_rng_for_stream(seed: int, stream_id: str) -> random.Random:
+    """Build a stable RNG from an unambiguous seed and stream identifier pair."""
+
+    return random.Random(f"scoop-rng-v1:{int(seed)}:{stream_id}")
+
+
+def rng_for_case(stream: str) -> random.Random:
+    """Return an independently seeded RNG for one active case and stream."""
+
+    if stream not in _CASE_RNG_STREAMS:
+        raise ValueError(f"Unknown case RNG stream {stream!r}.")
+    context = require_case_context()
+    seed = context.case_seed
+    if getattr(context, "case_rng_seed", None) != seed:
+        context.case_rng_seed = seed
+        context.case_rngs = {}
+    rngs = getattr(context, "case_rngs", None)
+    if rngs is None:
+        rngs = {}
+        context.case_rngs = rngs
+    if stream not in rngs:
+        rngs[stream] = seeded_rng_for_stream(seed, stream)
+    return rngs[stream]
 
 
 class CancerProfile(BaseModel):
@@ -32,7 +91,8 @@ class CancerProfile(BaseModel):
         """Sample distributions → Person fields"""
         from scoop.patients.person import Person
 
-        base = {k: dist.sample() for k, dist in self.distributions.items()}
+        rng = rng_for_case("graph")
+        base = {k: dist.sample(rng=rng) for k, dist in self.distributions.items()}
         if overrides:
             base.update(overrides)
 
