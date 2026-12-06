@@ -3,6 +3,8 @@ name = "onco-scoop"
 dynamic = ["version"]
 description = "Generate synthetic oncology cohorts with HemOnc-guided treatment schedules and OMOP CDM export."
 readme = "README.md"
+license = "CC-BY-NC-SA-4.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "hemonc-alchemy[duckdb,omop]>=0.6.2,<0.7",
@@ -51,7 +53,7 @@ scoop-lint-profile-components = "scoop.protocols.hemonc.component_lint:main"
 python-preference = "managed"
 
 [build-system]
-requires = ["setuptools>=64", "setuptools-scm>=8"]
+requires = ["setuptools>=77", "setuptools-scm>=8"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools_scm]
