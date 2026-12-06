@@ -34,7 +34,7 @@ from .paths import (
     PROFILES_DIRNAME,
     resolve_config_root,
 )
-from .context import set_active_simulation_context
+from .context import seeded_rng_for_stream, set_active_simulation_context
 # from .regimen_registry import RegimenRegistry, load_regimen_registry
 from ..guidelines.graph import TransformationGraph
 from ..guidelines.sampling import GuidelineSample, sample
@@ -197,8 +197,8 @@ class RoutedProfileRuntime:
 
         if seed is None:
             raise ValueError("sample_routed_patient requires an explicit seed")
-        entry_rng = random.Random(seed ^ 0x5C00_0010)
-        tail_rng = random.Random(seed ^ 0x5C00_0011)
+        entry_rng = seeded_rng_for_stream(seed, "entry_graph")
+        tail_rng = seeded_rng_for_stream(seed, "tail_graph")
         entry_values = self.entry_context.graph.sample_one(
             initial_state=initial_state,
             rng=entry_rng,

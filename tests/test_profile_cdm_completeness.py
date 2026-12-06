@@ -8,6 +8,7 @@ the rest of the suite this one skips rather than failing when it's down.
 """
 
 import unittest
+from datetime import date
 from pathlib import Path
 
 from scoop.patients.build import build_condition_occurrence, build_person
@@ -28,6 +29,11 @@ def _activate(runtime, routed):
         if routed.tail_graph_name is None
         else runtime.tail_contexts[routed.tail_graph_name]
     )
+    seed = routed.entry_guideline.seed
+    context.case_seed = seed
+    context.case_rng_seed = seed
+    context.case_rngs = {}
+    context.reference_date = date(2025, 12, 31)
     set_active_simulation_context(context)
     return context
 

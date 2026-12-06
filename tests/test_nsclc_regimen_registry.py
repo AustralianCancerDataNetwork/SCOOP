@@ -26,6 +26,7 @@ from scoop.protocols.spec import (
 from scoop.patients.treatment_episode import extract_active_treatment_endpoints
 from scoop.vocabulary.gateway import FakeVocabularyGateway
 from scoop.vocabulary.gateway import DefaultVocabularyGateway
+from seeded_sampling import seeded_graph_samples
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -348,10 +349,8 @@ class NSCLCRegistryTests(unittest.TestCase):
             "nsclc_other",
         }
 
-        random.seed(17)
         seen: set[str] = set()
-        for _ in range(500):
-            sampled = graph.sample_one(rng=random.Random(0))
+        for sampled in seeded_graph_samples(graph, 500):
             seen.add(sampled["condition_episode.pathway"])
 
         self.assertTrue(seen.issubset(allowed))
@@ -360,11 +359,9 @@ class NSCLCRegistryTests(unittest.TestCase):
     def test_combined_nsclc_entry_graph_no_longer_emits_stage_0_or_nsclc_other(self):
         graph = load_transformation_graph(str(GRAPH_DIR / "nsclc.yaml"))
 
-        random.seed(17)
         seen_stages: set[str] = set()
         seen_pathways: set[str] = set()
-        for _ in range(500):
-            sampled = graph.sample_one(rng=random.Random(0))
+        for sampled in seeded_graph_samples(graph, 500):
             seen_stages.add(sampled["condition_occurrence.cancer_stage"])
             seen_pathways.add(sampled["condition_episode.pathway"])
 
@@ -374,10 +371,8 @@ class NSCLCRegistryTests(unittest.TestCase):
     def test_combined_nsclc_entry_graph_limits_non_metastatic_biomarkers(self):
         graph = load_transformation_graph(str(GRAPH_DIR / "nsclc.yaml"))
 
-        random.seed(23)
         allowed_non_metastatic = {"egfr", "alk", "none"}
-        for _ in range(1000):
-            sampled = graph.sample_one(rng=random.Random(0))
+        for sampled in seeded_graph_samples(graph, 1000):
             if sampled["condition_episode.group_stage"] == "metastatic":
                 continue
             self.assertIn(

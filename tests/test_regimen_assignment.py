@@ -299,10 +299,18 @@ class RegimenAssignmentTests(unittest.TestCase):
             "condition_occurrence.biomarker": "egfr",
             "treatment_episode.egfr_intervention": "egfr_int",
         }
-        bundle = build_case_bundle(
-            graph_sample=sample,
-            include_treatment_episode=False,
-        )
+        previous_context = get_active_simulation_context()
+        set_active_simulation_context(self.context)
+        self.context.case_seed = 0
+        self.context.case_rng_seed = 0
+        self.context.case_rngs = {}
+        try:
+            bundle = build_case_bundle(
+                graph_sample=sample,
+                include_treatment_episode=False,
+            )
+        finally:
+            set_active_simulation_context(previous_context)
         self.assertIsNotNone(bundle.person)
         self.assertIsNotNone(bundle.condition_occurrence)
         self.assertIsNone(bundle.treatment_episode)

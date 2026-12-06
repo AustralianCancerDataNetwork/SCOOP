@@ -11,6 +11,7 @@ from scoop.profiles.manifest import (
 )
 from scoop.patients.treatment_episode import extract_active_treatment_endpoints
 from scoop.vocabulary.gateway import DefaultVocabularyGateway
+from seeded_sampling import seeded_graph_samples
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,8 +95,7 @@ class BladderProfileTests(unittest.TestCase):
         }
 
         seen = set()
-        for _ in range(200):
-            sampled = graph.sample_one(rng=random.Random(0))
+        for sampled in seeded_graph_samples(graph, 200):
             self.assertEqual(extract_active_treatment_endpoints(sampled), [])
             seen.add(sampled["condition_episode.pathway"])
 

@@ -256,7 +256,22 @@ def test_case_builder_attaches_explicit_schedule_outcome(monkeypatch):
     monkeypatch.setattr(
         builder,
         "get_active_simulation_context",
-        lambda: SimpleNamespace(registry_spec=registry),
+        lambda: SimpleNamespace(
+            registry_spec=registry,
+            case_seed=19,
+            case_rng_seed=19,
+            case_rngs={},
+            reference_date=date(2025, 12, 31),
+        ),
+    )
+    monkeypatch.setattr(
+        builder,
+        "require_case_context",
+        lambda: SimpleNamespace(
+            registry_spec=registry,
+            case_seed=19,
+            reference_date=date(2025, 12, 31),
+        ),
     )
 
     case = builder.build_case_bundle(

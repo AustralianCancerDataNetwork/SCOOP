@@ -2,12 +2,16 @@
 from __future__ import annotations
 
 import logging
-import random
 from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from ..profiles.context import get_active_simulation_context, rng_for_case
+from ..profiles.context import (
+    get_active_simulation_context,
+    require_case_context,
+    rng_for_case,
+    seeded_rng_for_stream,
+)
 from ..schedule.rollout import ScheduleConfig
 from ..selection.interventions import (
     Choice,
@@ -46,7 +50,7 @@ def attach_case_schedule(
 ) -> None:
     if options is None:
         raise ValueError("schedule_options is required to build a schedule")
-    context = get_active_simulation_context()
+    context = require_case_context()
     registry = getattr(context, "registry_spec", None)
     if registry is None:
         raise ValueError("schedule_options requires a loaded profile registry")
@@ -55,8 +59,10 @@ def attach_case_schedule(
     low, high = options.start_offset_days
     if low < 0 or high < low:
         raise ValueError("start_offset_days must be a non-negative ordered pair")
-    case_seed = options.seed if options.seed is not None else person.person_id
-    start_offset = random.Random(case_seed ^ 0x5C00_0001).randint(low, high)
+    case_seed = options.seed if options.seed is not None else context.case_seed
+    start_offset = seeded_rng_for_stream(
+        case_seed, "schedule_start_offset"
+    ).randint(low, high)
     from ..schedule.bridge import resolve_schedule_for_treatment
     from ..schedule.rollout import UnresolvedScheduleError
 
@@ -115,6 +121,7 @@ def _sample_graph_state(require_regimen: bool = False, **overrides: Any) -> dict
         raise RuntimeError(
             "No active simulation context is available. Load a profile before sampling."
         )
+    require_case_context()
     intervention_catalog = (
         getattr(context, "intervention_catalog", None) if require_regimen else None
     )
@@ -186,6 +193,7 @@ def build_person(
     **overrides: Any,
 ) -> Person:
     """Build a Person from an existing graph sample."""
+    require_case_context()
     person_fields = _build_person_fields(graph_sample)
     person_fields["auto_create_condition"] = attach_condition
     if overrides:
@@ -201,6 +209,7 @@ def build_condition_occurrence(
     **overrides: Any,
 ) -> Condition_Occurrence:
     """Build a Condition_Occurrence from an existing graph sample."""
+    require_case_context()
     condition_fields = _build_condition_fields(graph_sample, person)
     condition_fields["auto_assign_regimen"] = assign_treatment
     if overrides:
@@ -227,6 +236,7 @@ def build_case_bundle(
     treatment_overrides: dict[str, Any] | None = None,
 ) -> CaseBundle:
     """Build a Person/Condition/Treatment bundle from one graph sample."""
+    require_case_context()
     sampled = graph_sample or _sample_graph_state(require_regimen=require_regimen_endpoint)
     person = build_person(
         sampled,

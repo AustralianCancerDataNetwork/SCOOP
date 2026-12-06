@@ -31,7 +31,7 @@ def _condition_start_date(condition: "Condition_Occurrence") -> date | None:
     resolved_year = _resolved_year_of_diagnosis(condition)
     if resolved_year is None:
         return None
-    rng = rng_for_case("diagnosis_date", fallback_seed=condition.person_id)
+    rng = rng_for_case("diagnosis_date")
     condition.condition_start_date = random_date(resolved_year, rng)
     return condition.condition_start_date
 
@@ -75,7 +75,7 @@ def _build_metastasis_measurement(condition: "Condition_Occurrence") -> "Measure
         "metastasis"
     ).sample(
         "stage_iv",
-        rng=rng_for_case("modifier", fallback_seed=condition.person_id),
+        rng=rng_for_case("modifier"),
     )
     return Measurement(
         person_id=condition.person_id,
