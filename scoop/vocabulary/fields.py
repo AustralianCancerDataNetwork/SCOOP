@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Type, Callable, TypeAlias
 from .concept_map import ConceptMapper
 from .modifier_map import ModifierMapper
+from ..profiles.context import rng_for_case
 from ..patients.clinical_field_base import ClinicalFieldType
 
 ValueMap: TypeAlias = Callable[[Any], Any]
@@ -109,7 +110,9 @@ class ClinicalMapperBase:
                         "but no ModifierMapper was provided."
                     )
                 modifier_domain = modifier_mapper(modifier_map_name)
-                value_map = lambda value, domain=modifier_domain: domain.sample(str(value)).concept_id
+                value_map = lambda value, domain=modifier_domain: domain.sample(
+                    str(value), rng=rng_for_case("clinical_field")
+                ).concept_id
             elif field_type == ClinicalFieldType.NUMERIC and "value_proxy_map" in entry:
                 value_map = _build_numeric_proxy_map(entry)
             else:

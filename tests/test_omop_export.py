@@ -57,6 +57,10 @@ def _active_mappers():
         base_dir=root,
         vocabulary_gateway=DefaultVocabularyGateway(root, engine_factory=lambda: None),
     )
+    context.reference_date = date(2025, 12, 31)
+    context.case_seed = 0
+    context.case_rng_seed = 0
+    context.case_rngs = {}
     set_active_simulation_context(context)
     try:
         yield

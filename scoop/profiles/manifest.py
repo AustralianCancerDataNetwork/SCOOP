@@ -9,8 +9,11 @@ This module is the main entry point for:
 - loading a routed entry-plus-tail runtime for multi-graph disease profiles
 """
 
+import random
+from datetime import date
+
 import yaml
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, TYPE_CHECKING
 
@@ -87,6 +90,10 @@ class SimulationContext:
     measurement_mapper: MeasurementMapper
     observation_mapper: ObservationMapper
     intervention_catalog: InterventionCatalog | None = None
+    case_seed: int | None = None
+    case_rng_seed: int | None = None
+    case_rngs: dict[str, random.Random] = field(default_factory=dict)
+    reference_date: date | None = None
 
     def sample_patient(
         self,
@@ -97,7 +104,7 @@ class SimulationContext:
         """Compatibility adapter returning the legacy mapping sample shape."""
 
         if seed is None:
-            return dict(self.graph.sample_one(initial_state=initial_state))
+            raise ValueError("sample_patient requires an explicit seed")
         return self.sample_guideline(
             seed=seed,
             initial_state=initial_state,
@@ -124,12 +131,12 @@ class SimulationContext:
             ),
         )
 
-    def sample_regimen_outcome(self) -> "GraphOutcome":
+    def sample_regimen_outcome(self, seed: int) -> "GraphOutcome":
         """Sample one patient and normalize active treatment endpoints to one outcome."""
 
         from ..patients.treatment_episode import build_graph_outcome
 
-        sampled = self.sample_patient()
+        sampled = self.sample_patient(seed=seed)
         return build_graph_outcome(
             sampled,
             intervention_catalog=self.intervention_catalog,
@@ -187,12 +194,14 @@ class RoutedProfileRuntime:
         """Sample and route graphs, retaining typed samples plus legacy mappings."""
 
         from ..patients.treatment_episode import build_graph_outcome
-        import random
 
-        rng = random.Random(seed) if seed is not None else None
+        if seed is None:
+            raise ValueError("sample_routed_patient requires an explicit seed")
+        entry_rng = random.Random(seed ^ 0x5C00_0010)
+        tail_rng = random.Random(seed ^ 0x5C00_0011)
         entry_values = self.entry_context.graph.sample_one(
             initial_state=initial_state,
-            rng=rng,
+            rng=entry_rng,
         )
         entry_guideline = GuidelineSample(
             values=dict(entry_values),
@@ -232,7 +241,7 @@ class RoutedProfileRuntime:
         tail_context = self.tail_contexts[tail_graph_name]
         final_values = tail_context.graph.sample_one(
             initial_state=entry_guideline.as_dict,
-            rng=rng,
+            rng=tail_rng,
         )
         final_guideline = GuidelineSample(
             values=dict(final_values),

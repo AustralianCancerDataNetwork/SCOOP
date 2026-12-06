@@ -81,6 +81,7 @@ class ConditionMap:
             stmt = stmt.where(Concept.domain_id == self.domain_id)
         if self.concept_class_id is not None:
             stmt = stmt.where(Concept.concept_class_id == self.concept_class_id)
+        stmt = stmt.order_by(Concept.concept_id)
 
         with Session(self.engine) as session:
             row = session.execute(stmt).scalar_one_or_none()
@@ -110,6 +111,7 @@ class ConditionMap:
             stmt = stmt.where(Concept.domain_id == self.domain_id)
         if self.concept_class_id is not None:
             stmt = stmt.where(Concept.concept_class_id == self.concept_class_id)
+        stmt = stmt.order_by(Concept.concept_id)
 
         with Session(self.engine) as session:
             rows = session.execute(stmt).scalars().all()

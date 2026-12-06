@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from typing import Any
 
-from ..profiles.context import get_active_simulation_context
+from ..profiles.context import get_active_simulation_context, rng_for_case
 from ..schedule.rollout import ScheduleConfig
 from ..selection.interventions import (
     Choice,
@@ -123,7 +123,7 @@ def _sample_graph_state(require_regimen: bool = False, **overrides: Any) -> dict
 
     for _ in range(MAX_GRAPH_SAMPLE_ATTEMPTS if require_regimen else 1):
         try:
-            sampled = context.graph.sample_one()
+            sampled = context.graph.sample_one(rng=rng_for_case("graph"))
             last_sampled = sampled
             if overrides:
                 sampled.update(overrides)

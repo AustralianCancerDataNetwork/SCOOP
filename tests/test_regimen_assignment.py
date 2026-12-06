@@ -1,3 +1,4 @@
+import random
 import unittest
 from datetime import date, datetime
 from pathlib import Path
@@ -143,6 +144,10 @@ class RegimenAssignmentTests(unittest.TestCase):
         )
         cls._stage_modifier_patch.start()
         cls._metastasis_modifier_patch.start()
+        cls.context.reference_date = date(2025, 12, 31)
+        cls.context.case_seed = 0
+        cls.context.case_rng_seed = 0
+        cls.context.case_rngs = {}
         cls.registry = getattr(cls.context, "regimen_registry", None)
 
     @classmethod
@@ -150,6 +155,24 @@ class RegimenAssignmentTests(unittest.TestCase):
         cls._condition_map_patch.stop()
         cls._stage_modifier_patch.stop()
         cls._metastasis_modifier_patch.stop()
+
+    def _assert_random_date_call(self, mock_random_date, expected_year):
+        mock_random_date.assert_called_once()
+        self.assertEqual(mock_random_date.call_args.args[0], expected_year)
+        self.assertIsInstance(mock_random_date.call_args.args[1], random.Random)
+
+    def _squamous_condition(self, *, laterality=None):
+        condition = Condition_Occurrence(
+            person_id=1,
+            morphology="squamous",
+            topog="upper",
+            year_of_diagnosis=2021,
+            condition_domain="lung",
+            auto_assign_regimen=False,
+        )
+        if laterality is not None:
+            condition = condition.model_copy(update={"laterality": laterality})
+        return condition
 
     def test_package_import_smoke(self):
         self.assertTrue(hasattr(scoop, "__version__"))
@@ -677,14 +700,7 @@ class RegimenAssignmentTests(unittest.TestCase):
             "random_date",
             return_value=sampled_date,
         ) as mock_random_date:
-            condition = Condition_Occurrence(
-                person_id=1,
-                morphology="squamous",
-                topog="upper",
-                year_of_diagnosis=2021,
-                condition_domain="lung",
-                auto_assign_regimen=False,
-            )
+            condition = self._squamous_condition()
             episode = build_condition_episode(condition)
 
         self.assertIsInstance(episode, Condition_Episode)
@@ -694,7 +710,7 @@ class RegimenAssignmentTests(unittest.TestCase):
         self.assertEqual(episode.episode_object_concept_id, condition.condition_concept_id)
         self.assertEqual(episode.episode_start_date, sampled_date)
         self.assertEqual(len(episode.episode_events), 1)
-        mock_random_date.assert_called_once_with(2021)
+        self._assert_random_date_call(mock_random_date, 2021)
 
         episode_event = episode.episode_events[0]
         self.assertEqual(episode_event.episode_id, episode.episode_id)
@@ -722,7 +738,7 @@ class RegimenAssignmentTests(unittest.TestCase):
         self.assertEqual(episode.episode_object_concept_id, condition.condition_concept_id)
 
     def test_condition_model_dump_derives_diagnosis_year_and_start_date(self):
-        expected_year = date.today().year - 3
+        expected_year = self.context.reference_date.year - 3
         sampled_date = date(expected_year, 6, 15)
 
         with patch.object(
@@ -742,7 +758,7 @@ class RegimenAssignmentTests(unittest.TestCase):
 
         self.assertEqual(dumped["year_of_diagnosis"], expected_year)
         self.assertEqual(dumped["condition_start_date"], sampled_date)
-        mock_random_date.assert_called_once_with(expected_year)
+        self._assert_random_date_call(mock_random_date, expected_year)
 
     def test_condition_concept_bundle_transform_respects_existing_values(self):
         condition = Condition_Occurrence(
@@ -765,15 +781,7 @@ class RegimenAssignmentTests(unittest.TestCase):
             "random_date",
             return_value=sampled_date,
         ):
-            condition = Condition_Occurrence(
-                person_id=1,
-                morphology="squamous",
-                laterality="left",
-                topog="upper",
-                year_of_diagnosis=2021,
-                condition_domain="lung",
-                auto_assign_regimen=False,
-            )
+            condition = self._squamous_condition(laterality="left")
 
         bundle = condition.to_omop_bundle(include_related=True)
 

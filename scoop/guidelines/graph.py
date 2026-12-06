@@ -45,7 +45,8 @@ class NumericDistribution(BaseDistribution):
     kind: Literal["numeric"] = "numeric"
 
     def sample(self, rng: random.Random | None = None) -> int | float:
-        rng = rng or random
+        if rng is None:
+            raise ValueError("NumericDistribution.sample requires an explicit RNG.")
         # Uniform if no sd
         if not self.sd:
             if self.min_value is None or self.max_value is None:
@@ -93,7 +94,8 @@ class DiscreteDistribution(BaseDistribution):
         return v
 
     def sample(self, rng: random.Random | None = None) -> Union[int, float, str]:
-        rng = rng or random
+        if rng is None:
+            raise ValueError("DiscreteDistribution.sample requires an explicit RNG.")
         vals, weights = zip(*self.probs.items())
         return rng.choices(vals, weights=weights, k=1)[0]
     
@@ -167,7 +169,10 @@ class ConditionalDiscreteDistribution(BaseDistribution):
         parent_values: Dict[str, Any],
         rng: random.Random | None = None,
     ) -> Any:
-        rng = rng or random
+        if rng is None:
+            raise ValueError(
+                "ConditionalDiscreteDistribution.sample_given requires an explicit RNG."
+            )
         probs = self.get_probs(parent_values)
         vals, weights = zip(*probs.items())
         return rng.choices(vals, weights=weights, k=1)[0]
@@ -689,6 +694,8 @@ class TransformationGraph(BaseModel):
         If ``initial_state`` provides values for some nodes, those values are
         treated as inherited upstream state and are not resampled.
         """
+        if rng is None:
+            raise ValueError("TransformationGraph.sample_one requires an explicit RNG.")
         sampled: Dict[str, Any] = dict(initial_state or {})
 
         for name in self.order:

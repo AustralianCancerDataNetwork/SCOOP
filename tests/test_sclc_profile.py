@@ -1,3 +1,4 @@
+import random
 import unittest
 from pathlib import Path
 
@@ -101,7 +102,7 @@ class SCLCProfileTests(unittest.TestCase):
 
         seen = set()
         for _ in range(200):
-            sampled = graph.sample_one()
+            sampled = graph.sample_one(rng=random.Random(0))
             self.assertEqual(extract_active_treatment_endpoints(sampled), [])
             seen.add(sampled["condition_episode.pathway"])
 
@@ -113,7 +114,8 @@ class SCLCProfileTests(unittest.TestCase):
         graph = load_transformation_graph(str(SCLC_DIR / "sclc_limited_surgical.yaml"))
 
         sampled = graph.sample_one(
-            initial_state={"condition_episode.resection_pathology": "r0_n0_1"}
+            initial_state={"condition_episode.resection_pathology": "r0_n0_1"},
+            rng=random.Random(0),
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -121,7 +123,8 @@ class SCLCProfileTests(unittest.TestCase):
         )
 
         sampled = graph.sample_one(
-            initial_state={"condition_episode.resection_pathology": "n2_or_r1_2"}
+            initial_state={"condition_episode.resection_pathology": "n2_or_r1_2"},
+            rng=random.Random(0),
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -138,7 +141,7 @@ class SCLCProfileTests(unittest.TestCase):
                 "person.performance_status": "ps0_1",
                 "person.age_group": "lte70",
                 "person.frailty": "fit",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -150,7 +153,7 @@ class SCLCProfileTests(unittest.TestCase):
                 "person.performance_status": "ps2",
                 "person.age_group": "gt70",
                 "person.frailty": "frail",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -163,7 +166,7 @@ class SCLCProfileTests(unittest.TestCase):
         sampled = graph.sample_one(
             initial_state={
                 "person.performance_status": "ps3_plus",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -174,7 +177,7 @@ class SCLCProfileTests(unittest.TestCase):
             initial_state={
                 "person.performance_status": "ps2",
                 "condition_episode.ps2_systemic_choice": "carboplatin_gemcitabine",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -186,7 +189,7 @@ class SCLCProfileTests(unittest.TestCase):
                 "person.performance_status": "ps0_1",
                 "condition_episode.io_eligibility": "eligible",
                 "condition_episode.io_choice": "atezolizumab",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -198,7 +201,7 @@ class SCLCProfileTests(unittest.TestCase):
                 "person.performance_status": "ps0_1",
                 "condition_episode.io_eligibility": "ineligible",
                 "condition_episode.standard_non_io_choice": "platinum_etoposide",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -212,7 +215,7 @@ class SCLCProfileTests(unittest.TestCase):
             initial_state={
                 "condition_episode.recurrent_strategy": "platinum_sensitive",
                 "condition_episode.recurrent_sensitive_choice": "cav_sensitive",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -223,7 +226,7 @@ class SCLCProfileTests(unittest.TestCase):
             initial_state={
                 "condition_episode.recurrent_strategy": "platinum_resistant",
                 "condition_episode.recurrent_resistant_choice": "lurbinectedin",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),
@@ -233,7 +236,7 @@ class SCLCProfileTests(unittest.TestCase):
         sampled = graph.sample_one(
             initial_state={
                 "condition_episode.recurrent_strategy": "refractory_or_poor_ps",
-            }
+            }, rng=random.Random(0)
         )
         self.assertEqual(
             set(extract_active_treatment_endpoints(sampled)),

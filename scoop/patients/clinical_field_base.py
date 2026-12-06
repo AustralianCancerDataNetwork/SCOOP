@@ -1,9 +1,11 @@
 # clinical_field_base.py
-from datetime import date
-from typing import Callable, Type, Any
+from collections.abc import Callable
+from enum import Enum
+from typing import Any
+
 from pydantic import BaseModel
 
-from enum import Enum
+from scoop.profiles.context import reference_date_for_simulation
 
 
 class ClinicalFieldType(Enum):
@@ -24,7 +26,7 @@ class ClinicalFieldBase:
                        → mapped → value_as_concept_id
     """
 
-    record_class: Type[BaseModel]           # e.g. Measurement or Observation
+    record_class: type[BaseModel]           # e.g. Measurement or Observation
     concept_field: str                      # e.g. 'measurement_concept_id' or 'observation_concept_id'
     date_field: str                         # e.g. 'measurement_date' or 'observation_date'
     value_source_field: str                 # e.g. 'value_source_value' or 'observation_source_value'
@@ -84,10 +86,21 @@ class ClinicalFieldBase:
         if self.field_type != ClinicalFieldType.NUMERIC and int(mapped) == 0:
             return None
 
+        condition = (
+            person
+            if hasattr(person, "year_of_diagnosis")
+            else getattr(person, "condition", None)
+        )
+        event_date = getattr(condition, "condition_start_date", None)
+        if event_date is None and condition is not None:
+            from .condition_occurrence import _condition_start_date
+
+            event_date = _condition_start_date(condition)
+        event_date = event_date or reference_date_for_simulation()
         base_kwargs = {
             "person_id": person.person_id or 0,
             self.concept_field: concept_id,
-            self.date_field: date.today(),
+            self.date_field: event_date,
             "unit_concept_id": self.unit_concept_id,
             self.type_concept_field: self.type_concept_id,
             self.value_source_field: str(value) if value is not None else None,

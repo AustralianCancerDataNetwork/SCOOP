@@ -7,11 +7,16 @@ import json
 import logging
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import sqlalchemy as sa
 
-from .export.synthetic_cohort import SyntheticCohortOptions, export_synthetic_cohort
+from .export.synthetic_cohort import (
+    DEFAULT_REFERENCE_DATE,
+    SyntheticCohortOptions,
+    export_synthetic_cohort,
+)
 
 
 class _ProgressBar:
@@ -59,6 +64,15 @@ def _parser() -> argparse.ArgumentParser:
         "--max-cycles", type=int, default=35, help="maximum repeated treatment cycles"
     )
     cohort.add_argument(
+        "--reference-date",
+        type=date.fromisoformat,
+        default=DEFAULT_REFERENCE_DATE,
+        help=(
+            "fixed date used to interpret age and years-since-diagnosis values "
+            f"(default: {DEFAULT_REFERENCE_DATE.isoformat()})"
+        ),
+    )
+    cohort.add_argument(
         "--batch-size", type=int, default=200, help="patients per SQLite write batch"
     )
     cohort.add_argument(
@@ -95,6 +109,7 @@ def main(argv: list[str] | None = None) -> int:
                 count=args.count,
                 seed=args.seed,
                 max_cycles=args.max_cycles,
+                reference_date=args.reference_date,
                 batch_size=args.batch_size,
                 progress_callback=progress.update if progress is not None else None,
             )

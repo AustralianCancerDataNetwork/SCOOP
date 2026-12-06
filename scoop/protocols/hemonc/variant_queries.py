@@ -189,7 +189,11 @@ def get_variant_objects(
     """Execute a variant-ID subquery without discarding model identity."""
 
     model = (models or _load_hemonc_models()).Variants
-    statement = sa.select(model).join(subquery, subquery.c.variant_id == model.id)
+    statement = (
+        sa.select(model)
+        .join(subquery, subquery.c.variant_id == model.id)
+        .order_by(model.id)
+    )
     return list(session.execute(statement).unique().scalars())
 
 

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING, Any
 from pydantic import Field, model_validator
 from .transforms import TransformableBase
 from scoop.vocabulary.gateway import get_active_vocabulary_mappers
+from scoop.profiles.context import reference_date_for_simulation, rng_for_case
 from .ids import condition_id_seq
 from ..schedule.timing import random_date
 from ..vocabulary.condition_resolver import get_condition_concept_resolver
@@ -18,15 +19,21 @@ def _resolved_year_of_diagnosis(condition: "Condition_Occurrence") -> int | None
     if condition.year_of_diagnosis is not None:
         return int(condition.year_of_diagnosis)
     if condition.years_since_diagnosis is not None:
-        return date.today().year - int(condition.years_since_diagnosis)
+        return reference_date_for_simulation().year - int(
+            condition.years_since_diagnosis
+        )
     return None
 
 
 def _condition_start_date(condition: "Condition_Occurrence") -> date | None:
+    if condition.condition_start_date is not None:
+        return condition.condition_start_date
     resolved_year = _resolved_year_of_diagnosis(condition)
     if resolved_year is None:
         return None
-    return random_date(resolved_year)
+    rng = rng_for_case("diagnosis_date", fallback_seed=condition.person_id)
+    condition.condition_start_date = random_date(resolved_year, rng)
+    return condition.condition_start_date
 
 
 def _record_type_concept_id(event_table: str) -> int | None:
@@ -66,11 +73,16 @@ def _build_metastasis_measurement(condition: "Condition_Occurrence") -> "Measure
 
     sampled_metastasis = get_active_vocabulary_mappers().modifier_mapper(
         "metastasis"
-    ).sample("stage_iv")
+    ).sample(
+        "stage_iv",
+        rng=rng_for_case("modifier", fallback_seed=condition.person_id),
+    )
     return Measurement(
         person_id=condition.person_id,
         measurement_concept_id=sampled_metastasis.concept_id,
-        measurement_date=date.today(),
+        measurement_date=(
+            _condition_start_date(condition) or reference_date_for_simulation()
+        ),
         measurement_event_id=condition.condition_occurrence_id,
         meas_event_field_concept_id=_condition_event_field_concept_id(),
         measurement_type_concept_id=_record_type_concept_id("measurement"),
