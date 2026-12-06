@@ -42,6 +42,7 @@ class NumericDistribution(BaseDistribution):
     min_value: Optional[float] = None
     max_value: Optional[float] = None
     as_int: bool = False
+    decimals: int | None = None
     kind: Literal["numeric"] = "numeric"
 
     def sample(self, rng: random.Random | None = None) -> int | float:
@@ -61,7 +62,9 @@ class NumericDistribution(BaseDistribution):
         if self.max_value is not None:
             val = min(self.max_value, val)
 
-        return int(val) if self.as_int else val
+        if self.as_int:
+            return int(val)
+        return round(val, self.decimals) if self.decimals is not None else round(val, 6)
     
 
     def __repr__(self) -> str:
@@ -72,6 +75,8 @@ class NumericDistribution(BaseDistribution):
             parts.append(f"range=[{self.min_value},{self.max_value}]")
         if self.as_int:
             parts.append("int")
+        if self.decimals is not None:
+            parts.append(f"decimals={self.decimals}")
 
         name = f"{self.name}: " if self.name else ""
         return f"<NumericDistribution {name}{', '.join(parts)}>"

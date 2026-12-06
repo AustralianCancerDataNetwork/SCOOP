@@ -110,12 +110,22 @@ def _query_rows(database_path: Path, query: str) -> list[tuple]:
 class RegenerationTests(LiveDatabaseTestCase):
     @classmethod
     def setUpClass(cls):
+        if os.environ.get("SCOOP_RUN_REGENERATION") != "1":
+            raise unittest.SkipTest(
+                "Opt in with: `SCOOP_RUN_REGENERATION=1 "
+                "OA_CONFIG_PATH=$PWD/data/scoop.duckdb.toml "
+                "HEMONC_SNAPSHOT=$PWD/data/hemonc-snapshot.sqlite "
+                "uv run pytest -q tests/test_regeneration.py`."
+            )
         cls.snapshot = Path(os.environ.get("HEMONC_SNAPSHOT", "")).expanduser()
         config_path = Path(os.environ.get("OA_CONFIG_PATH", "")).expanduser()
         if not config_path.is_file() or not cls.snapshot.is_file():
             raise unittest.SkipTest(
-                "Set OA_CONFIG_PATH to the combined DuckDB config and "
-                "HEMONC_SNAPSHOT to run live cohort regeneration checks."
+                "Set OA_CONFIG_PATH and HEMONC_SNAPSHOT, then run: "
+                "`SCOOP_RUN_REGENERATION=1 "
+                "OA_CONFIG_PATH=$PWD/data/scoop.duckdb.toml "
+                "HEMONC_SNAPSHOT=$PWD/data/hemonc-snapshot.sqlite "
+                "uv run pytest -q tests/test_regeneration.py`."
             )
         super().setUpClass()
         cls.session.close()

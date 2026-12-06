@@ -75,7 +75,7 @@ class Person(TransformableBase):
     __base_transformations__ = {
         "year_of_birth": {
             "inputs": ["age"],
-            "transform": lambda p: reference_date_for_simulation().year - p.age,
+            "transform": lambda p: p._year_of_birth(),
             "drop": True,
         },
         "gender_concept_id": {
@@ -95,12 +95,27 @@ class Person(TransformableBase):
         },
     }
 
+    def _year_of_birth(self) -> int:
+        if self.condition is not None:
+            from .condition_occurrence import _condition_start_date
+
+            diagnosis_date = _condition_start_date(self.condition)
+            if diagnosis_date is None:
+                raise ValueError(
+                    "Cannot calculate year_of_birth: the attached condition has "
+                    "no resolvable diagnosis date."
+                )
+            return diagnosis_date.year - self.age
+
+        # People without an attached condition use the configured reference year.
+        return reference_date_for_simulation().year - self.age
+
     def to_omop_row(self):
         from omop_alchemy.cdm import model as omop_model
 
         return omop_model.Person(
             person_id=self.person_id,
-            year_of_birth=reference_date_for_simulation().year - self.age,
+            year_of_birth=self._year_of_birth(),
             gender_concept_id=_gender_concept_id(self.sex),
             race_concept_id=_race_concept_id(self.race),
             ethnicity_concept_id=_ethnicity_concept_id(self.ethnicity),

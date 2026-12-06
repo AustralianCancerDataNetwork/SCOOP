@@ -66,6 +66,7 @@ graph:
       type: numeric
       mean: 80
       sd: 15
+      decimals: 1
 
     # only including morph categories that matter to treatment decisions
     condition_occurrence.morphology:

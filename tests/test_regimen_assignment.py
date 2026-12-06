@@ -309,6 +309,34 @@ class RegimenAssignmentTests(unittest.TestCase):
         self.assertIs(bundle.person.condition, bundle.condition_occurrence)
         self.assertIsNone(bundle.condition_occurrence.regimen)
 
+    def test_built_case_person_age_is_measured_at_diagnosis(self):
+        previous_context = get_active_simulation_context()
+        set_active_simulation_context(self.context)
+        self.context.case_seed = 17
+        self.context.case_rng_seed = 17
+        self.context.case_rngs = {}
+        try:
+            bundle = build_case_bundle(
+                graph_sample={
+                    "person.sex": "female",
+                    "person.age": 64,
+                    "person.smoking_history": "never",
+                    "condition_occurrence.morphology": "nonsquamous",
+                    "condition_occurrence.cancer_stage": "stage_ii",
+                    "person.year_of_diagnosis": 2019,
+                }
+            )
+
+            row = bundle.person.to_omop_row()
+            diagnosis_year = bundle.condition_occurrence.condition_start_date.year
+
+            self.assertEqual(diagnosis_year - row.year_of_birth, bundle.person.age)
+            self.assertEqual(
+                bundle.person.model_dump()["year_of_birth"], row.year_of_birth
+            )
+        finally:
+            set_active_simulation_context(previous_context)
+
     @unittest.skip(REGISTRY_LAYER_PENDING)
     def test_build_case_bundle_can_include_treatment_episode(self):
         sample = {
