@@ -52,7 +52,6 @@ from .provenance import (
     ScoopDistributionCount,
     ScoopEventContext,
     ScoopGenerationRun,
-    ScoopHemoncEvent,
     column_values,
 )
 
@@ -136,7 +135,7 @@ class _BundleExport:
 
 
 def _create_export_tables(engine: sa.Engine) -> None:
-    """Create SCOOP provenance tables; scoop_hemonc_event is deprecated."""
+    """Create SCOOP provenance tables alongside the OMOP export."""
 
     ScoopBase.metadata.create_all(engine)
 
@@ -199,21 +198,12 @@ def _insert_rows(engine: sa.Engine, rows: list[Any]) -> None:
         session.commit()
 
 
-def _legacy_event_row(link: dict) -> dict:
-    cycle = (
-        link["cycle_number"]
-        if link["event_table"] == "drug_exposure"
-        else link["fraction_number"]
-    )
-    return {**link, "cycle_number": cycle}
-
-
 def _persist_provenance(
     engine: sa.Engine,
     metadata_rows: list[dict],
     event_rows: list[dict],
 ) -> None:
-    """Persist case metadata, event context and deprecated event rows."""
+    """Persist case metadata and event context."""
 
     with Session(engine) as session, session.begin():
         if metadata_rows:
@@ -225,13 +215,6 @@ def _persist_provenance(
             session.execute(
                 sa.insert(ScoopEventContext),
                 [column_values(ScoopEventContext, row) for row in event_rows],
-            )
-            session.execute(
-                sa.insert(ScoopHemoncEvent),
-                [
-                    column_values(ScoopHemoncEvent, _legacy_event_row(row))
-                    for row in event_rows
-                ],
             )
 
 
@@ -554,13 +537,11 @@ def _event_link(table: str, event_id: int, person_id: int, event: dict) -> dict:
         "fraction_number": event.get("fraction_number"),
         "component_hemonc_cui": event.get("component_hemonc_cui"),
         "component_name": event.get("component_source_value"),
-        "component_source_value": event.get("component_source_value"),
         "planned_dose": event.get("dose", event.get("fraction_dose")),
         "planned_dose_unit": event.get("dose_unit"),
         "route": event.get("route_source_value"),
         "timing_status": event.get("timing_status"),
         "source_sig_id": event.get("source_sig_id"),
-        "payload_json": json.dumps(event, default=str, sort_keys=True),
     }
 
 
@@ -851,7 +832,6 @@ _SUMMARY_TABLES = (
     Regimens,
     Drugs,
     ScoopCaseMetadata,
-    ScoopHemoncEvent,
     ScoopEventContext,
     ScoopDistributionCount,
 )

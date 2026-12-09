@@ -9,7 +9,7 @@ from scoop.export.omop import create_cdm_sqlite_engine
 from scoop.export.provenance import (
     ExportStatus,
     ScoopCaseMetadata,
-    ScoopHemoncEvent,
+    ScoopEventContext,
     column_values,
 )
 from scoop.export.synthetic_cohort import (
@@ -78,7 +78,7 @@ def test_case_provenance_persists_and_summarizes(tmp_path):
         engine, [_metadata_row(sampled, evidence, exported, context)], exported.event_rows
     )
     with engine.connect() as connection:
-        legacy_cycle = connection.scalar(sa.select(ScoopHemoncEvent.cycle_number))
+        event_cycle = connection.scalar(sa.select(ScoopEventContext.cycle_number))
     engine.dispose()
     summary = _summarize_database(path)
 
@@ -87,7 +87,7 @@ def test_case_provenance_persists_and_summarizes(tmp_path):
     assert summary["regimen_concept_misses"] == 2
     assert summary["schedule_status_counts"] == [("scheduled", 1)]
     assert summary["course_end_counts"] == [("sampled_repeat_stop", 1)]
-    assert legacy_cycle == 2
+    assert event_cycle == 2
 
 
 def test_provenance_rows_must_supply_every_column():

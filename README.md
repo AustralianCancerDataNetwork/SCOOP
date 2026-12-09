@@ -94,9 +94,10 @@ uv run onco-scoop export-synthetic-cohort \
 
 For PostgreSQL, point the connection at a `postgresql` database instead; the psycopg driver is a core dependency. The output must not already exist; the command builds a temporary file, checks SQLite integrity and foreign keys, then renames it into place. Use `--help` for all options.
 
-The command also writes `<output>.event_context.csv`, with one row per exported drug exposure or procedure. Pass `--event-context-csv PATH` to choose another location; a run-level manifest can be stored beside the CSV. In the SQLite file, `scoop_event_context` is the flat event-context table.
-`scoop_hemonc_event` is deprecated and retained for one release for existing
-consumers.
+The command also writes `<output>.event_context.csv`, with one row per exported
+drug exposure or procedure. Pass `--event-context-csv PATH` to choose another
+location; a run-level manifest can be stored beside the CSV. In the SQLite
+file, `scoop_event_context` is the flat event-context table.
 
 The JSON summary includes `regimen_concept_misses`: the number of regimen episodes whose HemOnc regimen has no OMOP concept, exported with object concept 0.
 
