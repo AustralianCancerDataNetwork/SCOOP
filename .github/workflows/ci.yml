@@ -13,30 +13,30 @@ jobs:
   label-gate:
     uses: AustralianCancerDataNetwork/cava-devops/.github/workflows/label-gate.yml@main
 
-  build-test-unit:
-    uses: AustralianCancerDataNetwork/cava-devops/.github/workflows/build-test.yml@main
+  nodb:
+    uses: AustralianCancerDataNetwork/cava-devops/.github/workflows/build-test-nodb.yml@main
     with:
-      # The shared workflow defaults to src/, but this repository's package is scoop/.
-      ty-src: scoop/selection
-      # Repository-wide Ruff currently reports existing baseline violations.
-      ruff: false
+      exclude-markers: db_dialect or postgres
 
-  build-test-postgres:
+  ty:
+    uses: AustralianCancerDataNetwork/cava-devops/.github/workflows/ty.yml@main
+    with:
+      ty-src: scoop/selection
+
+  postgres:
     uses: AustralianCancerDataNetwork/cava-devops/.github/workflows/build-test-postgres-v3.yml@main
     with:
       postgres-db: scoop_test
       postgres-user: test
       postgres-password: test
       markers: postgres
-      ruff: false
-      ty-src: scoop/selection
       setup-commands: |
         mkdir -p "$HOME/.config/omop"
         install -m 600 .github/config.postgres.toml "$HOME/.config/omop/config.toml"
 
   build-test:
     name: build-test / test
-    needs: [build-test-unit, build-test-postgres]
+    needs: [nodb, ty, postgres]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     steps:
