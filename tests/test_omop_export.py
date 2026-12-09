@@ -86,26 +86,27 @@ def _active_mappers():
 
 
 def _attach_disease_episode(person, condition):
-    episode_id = episode_id_seq.next()
-    condition.overarching_episode = Condition_Episode(
-        person_id=person.person_id,
-        condition_occurrence_id=condition.condition_occurrence_id,
-        condition_occurrence=condition,
-        episode_id=episode_id,
-        episode_concept_id=disease_episode_concept_id(),
-        episode_type_concept_id=0,
-        episode_object_concept_id=condition.condition_concept_id,
-        episode_start_date=condition.condition_start_date,
-        episode_source_value="episode_of_care",
-        episode_source_concept_id=0,
-        episode_events=[
-            Episode_Event(
-                episode_id=episode_id,
-                event_id=condition.condition_occurrence_id,
-                episode_event_field_concept_id=condition_occurrence_field_concept_id(),
-            )
-        ],
-    )
+    with _active_mappers():
+        episode_id = episode_id_seq.next()
+        condition.overarching_episode = Condition_Episode(
+            person_id=person.person_id,
+            condition_occurrence_id=condition.condition_occurrence_id,
+            condition_occurrence=condition,
+            episode_id=episode_id,
+            episode_concept_id=disease_episode_concept_id(),
+            episode_type_concept_id=0,
+            episode_object_concept_id=condition.condition_concept_id,
+            episode_start_date=condition.condition_start_date,
+            episode_source_value="episode_of_care",
+            episode_source_concept_id=0,
+            episode_events=[
+                Episode_Event(
+                    episode_id=episode_id,
+                    event_id=condition.condition_occurrence_id,
+                    episode_event_field_concept_id=condition_occurrence_field_concept_id(),
+                )
+            ],
+        )
 
 
 def _case_with_drug_event(*, schedule_seed=None):
@@ -125,8 +126,7 @@ def _case_with_drug_event(*, schedule_seed=None):
         )
     condition.person = person
     person.condition = condition
-    with _active_mappers():
-        _attach_disease_episode(person, condition)
+    _attach_disease_episode(person, condition)
     episode = Treatment_Episode(
         person_id=person.person_id,
         condition_occurrence_id=condition.condition_occurrence_id,
