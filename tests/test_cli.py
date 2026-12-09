@@ -17,6 +17,7 @@ def test_synthetic_cohort_reference_date_defaults_to_fixed_date() -> None:
     )
 
     assert args.reference_date == date(2025, 12, 31)
+    assert args.event_context_csv is None
     assert SyntheticCohortOptions(
         hemonc_snapshot=Path("hemonc.sqlite"),
         output=Path("cohort.sqlite"),
@@ -33,7 +34,10 @@ def test_synthetic_cohort_reference_date_accepts_override() -> None:
             "hemonc.sqlite",
             "--reference-date",
             "2026-12-06",
+            "--event-context-csv",
+            "context.csv",
         ]
     )
 
     assert args.reference_date == date(2026, 12, 6)
+    assert args.event_context_csv == Path("context.csv")

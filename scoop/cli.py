@@ -79,6 +79,14 @@ def _parser() -> argparse.ArgumentParser:
         "--output", type=Path, required=True, help="new SQLite file to create"
     )
     cohort.add_argument(
+        "--event-context-csv",
+        type=Path,
+        help=(
+            "event-context CSV path (default: <output>.event_context.csv); "
+            "a run-level manifest can be stored beside this file"
+        ),
+    )
+    cohort.add_argument(
         "--hemonc-snapshot",
         type=Path,
         default=os.environ.get("HEMONC_SNAPSHOT"),
@@ -105,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
             SyntheticCohortOptions(
                 hemonc_snapshot=args.hemonc_snapshot,
                 output=args.output,
+                event_context_csv=args.event_context_csv,
                 profile_id=args.profile,
                 count=args.count,
                 seed=args.seed,

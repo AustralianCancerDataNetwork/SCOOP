@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import date, datetime
 from typing import Any, ClassVar
 
@@ -64,6 +65,7 @@ class Episode_Base(TransformableBase):
     """Shared OMOP episode fields and default-population logic."""
 
     _episode_mapper_key: ClassVar[str]
+    _default_episode_concept_id: ClassVar[Callable[[], int]]
     _episode_label: ClassVar[str] = "Episode"
     _requires_object_concept_id: ClassVar[bool] = True
 
@@ -93,11 +95,11 @@ class Episode_Base(TransformableBase):
 
     __persisted_transforms__ = {
         "episode_concept_id": {
-            "transform": lambda episode: episode._episode_spec().episode_concept_id,
+            "transform": lambda episode: episode._derive_episode_concept_id(),
             "when_missing": True,
         },
         "episode_type_concept_id": {
-            "transform": lambda episode: episode._episode_spec().episode_type_concept_id,
+            "transform": lambda episode: 0,
             "when_missing": True,
         },
         "episode_number": {
@@ -129,7 +131,7 @@ class Episode_Base(TransformableBase):
             "when_missing": True,
         },
         "episode_source_concept_id": {
-            "transform": lambda episode: episode._episode_spec().episode_source_concept_id,
+            "transform": lambda episode: 0,
             "when_missing": True,
         },
     }
@@ -161,6 +163,9 @@ class Episode_Base(TransformableBase):
 
     def _derive_episode_parent_id(self) -> int | None:
         return self.episode_parent_id
+
+    def _derive_episode_concept_id(self) -> int:
+        return type(self)._default_episode_concept_id()
 
     def _derive_episode_start_date(self) -> date | None:
         return self.episode_start_date

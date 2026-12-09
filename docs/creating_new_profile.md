@@ -13,6 +13,8 @@ Profiles live in `scoop/profiles/<profile_id>/`:
 | `*_protocol_registry.yaml` | Defines HemOnc-backed treatment phases and protocols. |
 | `*_interventions.yaml` | Connects treatment decision endpoints to phases, protocols, alternatives, recipes, or non-HemOnc outcomes. |
 
+In vocabulary map YAML, write a concept that omop-semantics governs as a reference, for example `semantics:measurements_numeric.body_size_measurements.weight`, not as a numeric ID. SCOOP resolves the reference when it loads the map and rejects unknown references.
+
 ## Update an existing profile
 
 Keep the graph and pathway identifiers when their clinical meaning is unchanged. Move treatment candidate requirements into the protocol registry, then map graph treatment endpoints in the intervention catalog. The registry describes which HemOnc candidates can represent a phase or protocol; the intervention catalog describes how a sampled endpoint resolves to that phase, protocol, an explicit alternative, a recipe, or a non-HemOnc outcome. Register both files in `profile.yaml`, along with the graph and vocabulary map paths, and validate the profile before running it.

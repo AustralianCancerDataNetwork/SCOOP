@@ -2,6 +2,8 @@ import yaml
 from pathlib import Path
 from typing import TypeAlias, Mapping, cast
 
+from ..semantics import concept_id
+
 
 ConceptId = int
 Label = str
@@ -28,8 +30,12 @@ def _validate_concept_mapping(obj: object) -> ConceptMapping:
         for label, cid in inner_map.items():
             if not isinstance(label, str):
                 raise ValueError(f"Label '{label}' in '{domain}' must be a string")
-            if not isinstance(cid, int):
-                raise ValueError(f"Concept ID for '{label}' in '{domain}' must be int")
+            try:
+                inner_map[label] = concept_id(cast(int | str, cid))
+            except (TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"Concept ID for '{label}' in '{domain}' is invalid: {exc}"
+                ) from exc
 
     return cast(ConceptMapping, mapping)
 

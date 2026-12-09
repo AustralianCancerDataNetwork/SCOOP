@@ -1,12 +1,15 @@
 # clinical_mapper_base.py
-import yaml
 import re
 from pathlib import Path
-from typing import Any, Type, Callable, TypeAlias
+from typing import Any, Callable, Type, TypeAlias
+
+import yaml
+
+from ..patients.clinical_field_base import ClinicalFieldType
+from ..profiles.context import rng_for_case
+from ..semantics import optional_concept_id
 from .concept_map import ConceptMapper
 from .modifier_map import ModifierMapper
-from ..profiles.context import rng_for_case
-from ..patients.clinical_field_base import ClinicalFieldType
 
 ValueMap: TypeAlias = Callable[[Any], Any]
 
@@ -70,7 +73,7 @@ class ClinicalMapperBase:
 
         for name, entry in mapping.items():
             concept_id_key = f"{self.record_name}_concept_id" if self.record_name != "clinical_field" else "concept_id"
-            concept_id = entry.get(concept_id_key)
+            concept_id = optional_concept_id(entry.get(concept_id_key))
             concept_map_name = entry.get("concept_map")
             if concept_id is None and concept_map_name is None:
                 raise ValueError(
@@ -94,11 +97,13 @@ class ClinicalMapperBase:
             except ValueError:
                 raise ValueError(f"Unknown clinical field type '{type_}' for field {name}")
 
-            unit_concept_id = entry.get("unit_concept_id")
+            unit_concept_id = optional_concept_id(entry.get("unit_concept_id"))
             value_map_name = entry.get("value_map")
             modifier_map_name = entry.get("modifier_map")
             event_id_attr = entry.get("event_id_attr")
-            event_field_concept_id = entry.get("event_field_concept_id")
+            event_field_concept_id = optional_concept_id(
+                entry.get("event_field_concept_id")
+            )
             value_map: ValueMap
             
             if value_map_name:
@@ -118,7 +123,9 @@ class ClinicalMapperBase:
             else:
                 value_map = float if type_ == "numeric" else lambda x: x
 
-            type_concept_id = entry.get("type_concept_id", default_type_concept_id)
+            type_concept_id = optional_concept_id(
+                entry.get("type_concept_id", default_type_concept_id)
+            )
 
             field = self.field_class(
                 concept_id=concept_id,
@@ -126,16 +133,10 @@ class ClinicalMapperBase:
                 concept_map=concept_map,
                 field_type=field_type,
                 unit_concept_id=unit_concept_id,
-                type_concept_id=(
-                    int(type_concept_id) if type_concept_id is not None else None
-                ),
+                type_concept_id=type_concept_id,
                 source_field=name,
                 event_id_attr=str(event_id_attr) if event_id_attr is not None else None,
-                event_field_concept_id=(
-                    int(event_field_concept_id)
-                    if event_field_concept_id is not None
-                    else None
-                ),
+                event_field_concept_id=event_field_concept_id,
                 drop=entry.get("drop", True),
             )
             self.fields[name] = field
@@ -168,6 +169,7 @@ class ClinicalMapperBase:
 
 from ..patients.measurement import MeasurementField
 from ..patients.observation import ObservationField
+
 
 class MeasurementMapper(ClinicalMapperBase):
     record_name = "measurement"

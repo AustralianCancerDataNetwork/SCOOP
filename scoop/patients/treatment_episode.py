@@ -6,12 +6,11 @@ from typing import Any
 from pydantic import Field
 
 from ..profiles.context import get_active_simulation_context
-from ..schedule.rollout import (
-    ProtocolSchedule,
-    RadiationAdministration,
-    SystemicAdministration,
-)
+from ..schedule.bridge import ScheduleStatus
+from ..schedule.payloads import schedule_event_payloads
+from ..schedule.rollout import ProtocolSchedule
 from ..selection.interventions import InterventionCatalog, Recipe
+from ..semantics import treatment_regimen_concept_id
 from .episode_base import Episode_Base
 from .transforms import TransformableBase
 
@@ -36,7 +35,7 @@ class Treatment_Episode(TransformableBase):
     drug_exposures: list[dict[str, Any]] = Field(default_factory=list)
     procedures: list[dict[str, Any]] = Field(default_factory=list)
     schedule_skipped_phases: list[str] = Field(default_factory=list)
-    schedule_status: str | None = None
+    schedule_status: ScheduleStatus | None = None
     schedule_reason: str | None = None
     schedule_seed: int | None = None
 
@@ -58,54 +57,10 @@ class Treatment_Episode(TransformableBase):
         if not isinstance(protocol_schedule, ProtocolSchedule):
             raise TypeError("attach_schedule() requires a ProtocolSchedule")
 
-        drug_exposures: list[dict[str, Any]] = []
-        procedures: list[dict[str, Any]] = []
-        for administration in protocol_schedule.administrations:
-            # component.cui is a HemOnc CUI, not an OMOP concept_id. It travels
-            # with the event so the exporter can walk HemOnc's "Maps to" edge to
-            # a standard concept; it is never written into a *_concept_id column.
-            common = {
-                "phase_id": administration.phase_id,
-                "event_date": administration.date,
-                "source_sig_id": administration.source_sig_id,
-                "timing_status": administration.timing_status,
-                "elapsed_day": administration.elapsed_day,
-                "component_hemonc_cui": administration.component.cui,
-                "component_source_value": administration.component.name,
-            }
-            if isinstance(administration, SystemicAdministration):
-                drug_exposures.append(
-                    {
-                        **common,
-                        "drug_source_value": administration.component.name,
-                        "drug_exposure_start_date": administration.date,
-                        "dose": administration.dose,
-                        "dose_unit": administration.dose_unit,
-                        "route_source_value": administration.route,
-                        "route_group": administration.route_group,
-                        "cycle_number": administration.cycle_number,
-                    }
-                )
-            elif isinstance(administration, RadiationAdministration):
-                procedures.append(
-                    {
-                        **common,
-                        "procedure_source_value": administration.component.name,
-                        "procedure_date": administration.date,
-                        "fraction_number": administration.fraction_number,
-                        "fraction_dose": administration.fraction_dose,
-                        "dose_unit": administration.dose_unit,
-                        "technique": administration.technique,
-                    }
-                )
-            else:
-                raise TypeError(
-                    "ProtocolSchedule contains an unsupported administration: "
-                    f"{type(administration).__name__}"
-                )
-
-        self.drug_exposures = drug_exposures
-        self.procedures = procedures
+        context = get_active_simulation_context()
+        self.drug_exposures, self.procedures = schedule_event_payloads(
+            protocol_schedule, getattr(context, "registry_spec", None)
+        )
         self.schedule_skipped_phases = list(protocol_schedule.skipped_phases)
         return self
 
@@ -114,6 +69,7 @@ class TreatmentEpisodeRecord(Episode_Base):
     """OMOP Episode row and event links for one resolved treatment schedule."""
 
     _episode_mapper_key = "treatment_episode"
+    _default_episode_concept_id = staticmethod(treatment_regimen_concept_id)
     _episode_label = "TreatmentEpisodeRecord"
     _requires_object_concept_id = False
 

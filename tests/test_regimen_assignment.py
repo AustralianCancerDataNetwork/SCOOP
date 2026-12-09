@@ -5,29 +5,37 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-import scoop
 from omop_alchemy.cdm import model as omop_model
-from scoop.profiles.manifest import (
-    ProfileLoader,
-    get_profile_config,
-)
+
+import scoop
 from scoop.patients import condition_occurrence as condition_occurrence_module
-from scoop.patients.condition_episode import Condition_Episode
 from scoop.patients import episode_base as episode_base_module
-from scoop.patients.episode_base import Episode_Base
+from scoop.patients.build import (
+    assign_regimen,
+    build_case_bundle,
+    build_condition_episode,
+)
+from scoop.patients.condition_episode import Condition_Episode
 from scoop.patients.condition_occurrence import Condition_Occurrence
-from scoop.patients.build import assign_regimen, build_case_bundle, build_condition_episode
+from scoop.patients.episode_base import Episode_Base
+from scoop.patients.person import Person
+from scoop.patients.treatment_episode import build_graph_outcome
 from scoop.profiles.context import (
     get_active_simulation_context,
     set_active_simulation_context,
 )
-from scoop.patients.person import Person
-from scoop.patients.treatment_episode import build_graph_outcome
+from scoop.profiles.manifest import (
+    ProfileLoader,
+    get_profile_config,
+)
 from scoop.vocabulary import condition_resolver as condition_resolver_module
 from scoop.vocabulary.condition_map import ResolvedConditionConcept
 from scoop.vocabulary.gateway import DefaultVocabularyGateway
 from scoop.vocabulary.modifier_map import ResolvedModifierConcept
-
+from scoop.semantics import (
+    condition_occurrence_field_concept_id,
+    disease_episode_concept_id,
+)
 
 # The entries/alias/resolver layer left with the deleted legacy registry module
 # (f318297). RegistrySpec exposes source_phases/union_phases/protocols only, and
@@ -741,8 +749,8 @@ class RegimenAssignmentTests(unittest.TestCase):
 
         self.assertIsInstance(episode, Condition_Episode)
         self.assertEqual(episode.person_id, condition.person_id)
-        self.assertEqual(episode.episode_concept_id, 32533)
-        self.assertEqual(episode.episode_type_concept_id, 32545)
+        self.assertEqual(episode.episode_concept_id, disease_episode_concept_id())
+        self.assertEqual(episode.episode_type_concept_id, 0)
         self.assertEqual(episode.episode_object_concept_id, condition.condition_concept_id)
         self.assertEqual(episode.episode_start_date, sampled_date)
         self.assertEqual(len(episode.episode_events), 1)
@@ -751,7 +759,10 @@ class RegimenAssignmentTests(unittest.TestCase):
         episode_event = episode.episode_events[0]
         self.assertEqual(episode_event.episode_id, episode.episode_id)
         self.assertEqual(episode_event.event_id, condition.condition_occurrence_id)
-        self.assertEqual(episode_event.episode_event_field_concept_id, 1147127)
+        self.assertEqual(
+            episode_event.episode_event_field_concept_id,
+            condition_occurrence_field_concept_id(),
+        )
 
     def test_episode_base_from_object_dispatches_condition_occurrence(self):
         with patch.object(

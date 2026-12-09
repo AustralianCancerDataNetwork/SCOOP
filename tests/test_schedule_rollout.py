@@ -1,17 +1,21 @@
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 
 from scoop.patients.build import assign_regimen
 from scoop.patients.condition_occurrence import Condition_Occurrence
 from scoop.patients.treatment_episode import Treatment_Episode
+from scoop.profiles.context import set_active_simulation_context
 from scoop.protocols.candidates import RegimenCandidate
+from scoop.protocols.spec import PhaseSpec
 from scoop.schedule import UnresolvedScheduleError
 from scoop.schedule.rollout import (
     ProtocolSchedule,
     RadiationAdministration,
     ScheduleConfig,
     SystemicAdministration,
+    _number_fractions,
     schedule,
 )
 from scoop.schedule.systemic import Component
@@ -32,6 +36,8 @@ from scoop.selection.interventions import (
 class StubSignature:
     def __init__(self, component: str = "cisplatin"):
         self.id = 42
+        self.regimen_cui = 2
+        self.variant_cui = 1
         self.component = component
         self.component_cui = 1234
         self.drug_object = None
@@ -167,6 +173,73 @@ def test_treatment_episode_attaches_schedule_with_event_provenance():
     # *_concept_id key is emitted here at all.
     assert drugs[0]["component_hemonc_cui"] == 1234
     assert "drug_concept_id" not in drugs[0]
+
+
+def test_treatment_episode_carries_event_context_phase_and_cycle_metadata():
+    selected = _selected(StubSignature())
+    protocol_schedule = schedule(
+        selected,
+        date(2026, 1, 1),
+        seed=11,
+        config=ScheduleConfig(max_cycles=1),
+    )
+    set_active_simulation_context(
+        SimpleNamespace(
+            registry_spec=SimpleNamespace(
+                source_phases={"phase": PhaseSpec(curative_intent=False)}
+            )
+        )
+    )
+    try:
+        episode = Treatment_Episode(
+            person_id=1,
+            condition_occurrence_id=2,
+            regimen_type="fixture",
+            regimen_category_id="fixture",
+        ).attach_schedule(protocol_schedule)
+    finally:
+        set_active_simulation_context(None)
+
+    drugs, _ = episode.roll_events()
+    assert drugs[0]["protocol_id"] == "protocol"
+    assert drugs[0]["phase_sequence_index"] == 1
+    assert drugs[0]["curative_intent"] is False
+    assert drugs[0]["regimen_name"] == "fixture"
+    assert drugs[0]["variant_cui"] == 1
+    assert drugs[0]["day_of_cycle"] == 1
+
+
+def test_schedule_numbers_radiotherapy_fractions_in_date_order():
+    radiotherapy = Component(name="External beam radiotherapy", cui=9, drug_object=None)
+    administrations = _number_fractions(
+        [
+            RadiationAdministration(
+                date=date(2026, 1, 2), component=radiotherapy, phase_id="radiation"
+            ),
+            SystemicAdministration(
+                date=date(2026, 1, 1),
+                component=Component(name="cisplatin", cui=1, drug_object=None),
+                phase_id="radiation",
+            ),
+            RadiationAdministration(
+                date=date(2026, 1, 1), component=radiotherapy, phase_id="radiation"
+            ),
+        ]
+    )
+    episode = Treatment_Episode(
+        person_id=1,
+        condition_occurrence_id=2,
+        regimen_type="fixture",
+        regimen_category_id="fixture",
+    ).attach_schedule(ProtocolSchedule(administrations=tuple(administrations)))
+
+    _, procedures = episode.roll_events()
+
+    assert [event["fraction_number"] for event in procedures] == [2, 1]
+    assert [event["procedure_date"] for event in procedures] == [
+        date(2026, 1, 2),
+        date(2026, 1, 1),
+    ]
 
 
 def test_assign_regimen_accepts_an_explicit_schedule_without_legacy_lookup():

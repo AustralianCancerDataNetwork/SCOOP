@@ -12,6 +12,8 @@ from sqlalchemy.orm import Session
 
 from omop_alchemy.cdm.model import Concept, Concept_Ancestor
 
+from ..semantics import concept_id
+
 
 @dataclass(frozen=True)
 class ResolvedModifierConcept:
@@ -177,7 +179,7 @@ class ModifierMapper:
                 engine=engine,
                 vocabulary_id=str(config["vocabulary_id"]),
                 parent_concepts={
-                    str(key): int(value)
+                    str(key): concept_id(value)
                     for key, value in dict(config["parent_concepts"]).items()
                 },
                 domain_id=(

@@ -52,6 +52,9 @@ class Administration:
     source_sig_id: int | None = None
     timing_status: str = field(default="resolved", kw_only=True)
     elapsed_day: int | None = field(default=None, kw_only=True)
+    day_of_cycle: int | None = field(default=None, kw_only=True)
+    regimen_cui: int | None = field(default=None, kw_only=True)
+    variant_cui: int | None = field(default=None, kw_only=True)
 
 
 @dataclass(frozen=True)
@@ -152,10 +155,10 @@ def schedule(
             config=config,
         )
         dose_sampler = BaseRandomSampler(seed=seed + phase_index)
-        phase_administrations = [
+        phase_administrations = _number_fractions([
             _administration_from_event(event, phase_id=phase_id, sampler=dose_sampler)
             for event in deliveries
-        ]
+        ])
         if has_timing and deliveries and selected.timing is not PhaseTiming.CONCURRENT:
             cursor_date = max(
                 item.date for item in phase_administrations
@@ -178,6 +181,23 @@ def schedule(
         phase_start_dates=phase_start_dates,
         seed=seed,
     )
+
+
+def _number_fractions(administrations: list[Administration]) -> list[Administration]:
+    """Number a phase's radiotherapy deliveries from 1 in date order."""
+
+    fractions = sorted(
+        (
+            index
+            for index, item in enumerate(administrations)
+            if isinstance(item, RadiationAdministration)
+        ),
+        key=lambda index: (administrations[index].date, index),
+    )
+    numbered = list(administrations)
+    for fraction_number, index in enumerate(fractions, start=1):
+        numbered[index] = replace(administrations[index], fraction_number=fraction_number)
+    return numbered
 
 
 def _is_schedulable_signature(signature: Any) -> bool:
@@ -247,13 +267,18 @@ def _administration_from_event(
         )
     source = event.schedule_event
     sig = source.sig
-    common = {
+    common: dict[str, Any] = {
         "date": event.calendar_date,
         "elapsed_day": event.elapsed_day,
+        # TimedEvent.day is the source signature's 1-based day within its
+        # cycle. elapsed_day is relative to the whole phase, not the cycle.
+        "day_of_cycle": event.day,
         "timing_status": event.timing_status,
         "component": Component.from_sig(sig),
         "phase_id": phase_id,
         "source_sig_id": getattr(sig, "id", None),
+        "regimen_cui": getattr(sig, "regimen_cui", None),
+        "variant_cui": getattr(sig, "variant_cui", None),
     }
     dose = None
     if source.dose_min is not None and source.dose_max is not None:

@@ -160,6 +160,7 @@ class RegenerationTests(LiveDatabaseTestCase):
 
             first_hashes = _table_hashes(hash_seed_0)
             second_hashes = _table_hashes(hash_seed_12345)
+            self.assertTrue({"episode", "episode_event", "measurement"}.issubset(first_hashes))
             self.assertEqual(first_hashes, second_hashes)
             diagnoses_query = (
                 "select person_id, condition_start_date from condition_occurrence "

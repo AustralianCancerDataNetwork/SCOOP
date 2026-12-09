@@ -46,7 +46,7 @@ The schedule start date is the condition start date plus a deterministic offset 
 
 `export_case(case, gateway)` combines the person, condition, treatment episode, drug exposures, procedure occurrences, and episode links into one `OmopExportBundle`. Treatment `Episode` rows link each exported drug or procedure row through `episode_event`; the condition episode separately links to its `condition_occurrence`. Seeded exports reserve a deterministic event-ID range for each seed, so rebuilding the same seed produces the same event rows and different seeds receive separate ranges. An unseeded, manually assembled schedule continues to use process-wide sequences.
 
-Use `export_cohort(count, build_case, gateway)` when an individual case can be rejected. It returns successful bundles and per-seed rejection records for unresolved schedules or components that cannot map to OMOP. Do not persist a rejected partial case. Before persistence, the exporters check that required OMOP columns are populated. A missing drug or procedure mapping raises `UnmappableComponentError` with the source name and HemOnc CUI so it can be reported or reviewed.
+Use `export_cohort(count, build_case, gateway)` when an individual case can be rejected. It returns successful bundles and per-seed rejection records for unresolved schedules and for `CaseExportError` failures: an unresolved administration, a row missing a required OMOP column, or a component that cannot map to OMOP. Do not persist a rejected partial case. A missing drug or procedure mapping raises `UnmappableComponentError` with the source name and HemOnc CUI so it can be reported or reviewed. Any other error, such as an episode source value over 50 characters, is a bug and is raised.
 
 ## Repeated and optional treatment
 

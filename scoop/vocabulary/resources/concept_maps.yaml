@@ -6,7 +6,7 @@ record_type:                              # CDM provenance/type concepts
   condition_occurrence: 32817             # EHR (Type Concept)
   measurement: 32817                      # EHR (Type Concept)
   observation: 32817                      # EHR (Type Concept)
-  drug_exposure: 32818                    # EHR administration record
+  drug_exposure: semantics:types.source_types.ehr_admin_record
   procedure_occurrence: 32817             # EHR (Type Concept)
   derived: 32880                          # Standard algorithm
   registry: 32879                         # Registry
