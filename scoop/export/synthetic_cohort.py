@@ -134,7 +134,7 @@ class _BundleExport:
     payloads: list[dict]
 
 
-def _create_export_tables(engine: sa.Engine) -> None:
+def _create_export_tables(engine: sa.Engine | sa.Connection) -> None:
     """Create SCOOP provenance tables alongside the OMOP export."""
 
     ScoopBase.metadata.create_all(engine)
@@ -199,13 +199,16 @@ def _insert_rows(engine: sa.Engine, rows: list[Any]) -> None:
 
 
 def _persist_provenance(
-    engine: sa.Engine,
+    engine: sa.Engine | sa.Connection,
     metadata_rows: list[dict],
     event_rows: list[dict],
 ) -> None:
     """Persist case metadata and event context."""
 
-    with Session(engine) as session, session.begin():
+    with (
+        Session(engine, join_transaction_mode="create_savepoint") as session,
+        session.begin(),
+    ):
         if metadata_rows:
             session.execute(
                 sa.insert(ScoopCaseMetadata),

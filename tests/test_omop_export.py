@@ -125,7 +125,8 @@ def _case_with_drug_event(*, schedule_seed=None):
         )
     condition.person = person
     person.condition = condition
-    _attach_disease_episode(person, condition)
+    with _active_mappers():
+        _attach_disease_episode(person, condition)
     episode = Treatment_Episode(
         person_id=person.person_id,
         condition_occurrence_id=condition.condition_occurrence_id,

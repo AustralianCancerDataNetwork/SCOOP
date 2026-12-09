@@ -112,6 +112,13 @@ uv sync --extra dev
 uv run pytest -q
 ```
 
+The default suite excludes PostgreSQL integration tests. Run those against a
+test-only PostgreSQL connection configured as `ScoopConfig.test_hemonc_db`:
+
+```bash
+uv run pytest -m postgres -q
+```
+
 Run the live regeneration check against the combined DuckDB and HemOnc snapshot:
 
 ```sh
