@@ -77,6 +77,9 @@ class VocabularyGateway(Protocol):
     ) -> int:
         """Resolve an administered component, preferring its HemOnc CUI."""
 
+    def resolve_regimen_concept(self, regimen_cui: int) -> int | None:
+        """Resolve a HemOnc regimen CUI to its OMOP Regimen concept."""
+
     def resolve_route_concept(self, value: str | None) -> int | None:
         """Resolve a route below OMOP's route-of-administration parent."""
 
@@ -116,6 +119,7 @@ class DefaultVocabularyGateway:
         self._engine_loaded = False
         self._hemonc: Any | None = None
         self._omop_resolvers: dict[str, Any] = {}
+        self._regimen_concepts: dict[int, int | None] = {}
         self._route_resolver: Any | None = None
         self._route_resolver_loaded = False
 
@@ -239,6 +243,22 @@ class DefaultVocabularyGateway:
             )
         return resolved
 
+    def resolve_regimen_concept(self, regimen_cui: int) -> int | None:
+        if regimen_cui in self._regimen_concepts:
+            return self._regimen_concepts[regimen_cui]
+        engine = self._get_engine()
+        concept_id = None
+        if engine is not None:
+            from hemonc_alchemy.integrations.omop.queries import regimen_to_hemonc
+            from sqlalchemy.orm import Session
+
+            with Session(engine) as session:
+                matches = regimen_to_hemonc(session, [regimen_cui])
+            if matches:
+                concept_id = matches[0].concept.concept_id
+        self._regimen_concepts[regimen_cui] = concept_id
+        return concept_id
+
     def _resolve_omop_domain_concept(
         self, domain: str, value: str | None
     ) -> int | None:
@@ -312,6 +332,7 @@ class FakeVocabularyGateway:
     modifiers: Mapping[str, str] = field(default_factory=dict)
     # (domain, hemonc_cui) -> concept_id, standing in for the "Maps to" walk.
     component_concepts: Mapping[tuple[str, int], int] = field(default_factory=dict)
+    regimen_concepts: Mapping[int, int] = field(default_factory=dict)
     mapper_bundle: VocabularyMappers | None = None
 
     def resolve_condition_names(self, names: Sequence[str]) -> tuple[int, ...]:
@@ -334,6 +355,9 @@ class FakeVocabularyGateway:
             if resolved:
                 return resolved
         return self.resolve_concept(domain, value)
+
+    def resolve_regimen_concept(self, regimen_cui: int) -> int | None:
+        return self.regimen_concepts.get(regimen_cui)
 
     def resolve_route_concept(self, value: str | None) -> int | None:
         if not value or value.strip().lower() in {"ns", "not specified"}:

@@ -1,11 +1,11 @@
 weight:
-  measurement_concept_id: 4099154        # Body weight (SNOMED)
+  measurement_concept_id: semantics:measurements_numeric.body_size_measurements.weight
   type: numeric
-  unit_concept_id: 9529                  # kilogram (UCUM)
+  unit_concept_id: semantics:measurements_numeric.body_size_units.kg
   drop: true
 
 ecog:
-  measurement_concept_id: 36305384       # ECOG Performance Status score (LOINC)
+  measurement_concept_id: semantics:measurements_numeric.performance_status_measurements.ecog_performance_status
   type: numeric
   drop: true
 pdl1:
@@ -13,7 +13,7 @@ pdl1:
                                          # immune cells/Total tumor area [Area Fraction]
                                          # in Tissue by Immune stain (LOINC)
   type: numeric
-  unit_concept_id: 8554                  # percent (UCUM)
+  unit_concept_id: semantics:measurements_numeric.body_size_units.pct
   value_proxy_map:
     absent: 0
     negative: 0
@@ -38,13 +38,13 @@ stage:
   type: categorical
   modifier_map: cancer_stage
   event_id_attr: condition_occurrence_id
-  event_field_concept_id: 1147127        # condition_occurrence.condition_occurrence_id (CDM)
+  event_field_concept_id: semantics:modifiers.modifier_fields.condition_occurrence_id
   drop: false
 
 laterality:
-  measurement_concept_id: 35918306       # Laterality (NAACCR)
+  measurement_concept_id: semantics:condition_modifiers.condition_modifier_values.laterality
   type: categorical
   value_map: laterality
   event_id_attr: condition_occurrence_id
-  event_field_concept_id: 1147127        # condition_occurrence.condition_occurrence_id (CDM)
+  event_field_concept_id: semantics:modifiers.modifier_fields.condition_occurrence_id
   drop: false

@@ -18,16 +18,30 @@ from scoop.patients.build import CaseBundle
 from scoop.patients.condition_episode import Condition_Episode
 from scoop.patients.condition_occurrence import Condition_Occurrence
 from scoop.patients.episode_base import Episode_Event
+from scoop.patients.ids import episode_id_seq
 from scoop.patients.person import Person
 from scoop.patients.treatment_episode import Treatment_Episode
 from scoop.profiles.context import set_active_simulation_context
 from scoop.profiles.manifest import load_profile
+from scoop.protocols.candidates import RegimenCandidate
 from scoop.schedule.rollout import (
     Component,
     ProtocolSchedule,
     RadiationAdministration,
     SystemicAdministration,
     UnresolvedScheduleError,
+)
+from scoop.selection.choose import SelectedProtocol, SelectedRegimen
+from scoop.semantics import (
+    TreatmentIntent,
+    condition_occurrence_field_concept_id,
+    disease_episode_concept_id,
+    drug_exposure_field_concept_id,
+    episode_id_field_concept_id,
+    intent_concept_id,
+    procedure_occurrence_field_concept_id,
+    treatment_cycle_concept_id,
+    treatment_regimen_concept_id,
 )
 from scoop.vocabulary.gateway import DefaultVocabularyGateway, FakeVocabularyGateway
 
@@ -37,8 +51,10 @@ def _gateway():
         concepts={
             ("drug", "cisplatin"): 111,
             ("procedure", "External beam radiotherapy"): 333,
+            ("procedure", "Lung resection"): 777,
             ("record_type", "drug_exposure"): 32818,
             ("record_type", "procedure_occurrence"): 32817,
+            ("record_type", "measurement"): 32817,
         },
         route_concepts={"intravenous": 222},
         component_concepts={
@@ -46,6 +62,7 @@ def _gateway():
             # which must win over the ("drug", "cisplatin") name entry.
             ("drug", 9001): 444,
         },
+        regimen_concepts={123: 555, 124: 556},
     )
 
 
@@ -63,9 +80,33 @@ def _active_mappers():
     context.case_rngs = {}
     set_active_simulation_context(context)
     try:
-        yield
+        yield context
     finally:
         set_active_simulation_context(None)
+
+
+def _attach_disease_episode(person, condition):
+    with _active_mappers():
+        episode_id = episode_id_seq.next()
+        condition.overarching_episode = Condition_Episode(
+            person_id=person.person_id,
+            condition_occurrence_id=condition.condition_occurrence_id,
+            condition_occurrence=condition,
+            episode_id=episode_id,
+            episode_concept_id=disease_episode_concept_id(),
+            episode_type_concept_id=0,
+            episode_object_concept_id=condition.condition_concept_id,
+            episode_start_date=condition.condition_start_date,
+            episode_source_value="episode_of_care",
+            episode_source_concept_id=0,
+            episode_events=[
+                Episode_Event(
+                    episode_id=episode_id,
+                    event_id=condition.condition_occurrence_id,
+                    episode_event_field_concept_id=condition_occurrence_field_concept_id(),
+                )
+            ],
+        )
 
 
 def _case_with_drug_event(*, schedule_seed=None):
@@ -85,6 +126,7 @@ def _case_with_drug_event(*, schedule_seed=None):
         )
     condition.person = person
     person.condition = condition
+    _attach_disease_episode(person, condition)
     episode = Treatment_Episode(
         person_id=person.person_id,
         condition_occurrence_id=condition.condition_occurrence_id,
@@ -93,6 +135,10 @@ def _case_with_drug_event(*, schedule_seed=None):
         schedule_seed=schedule_seed,
         drug_exposures=[
             {
+                "phase_id": "fixture",
+                "phase_sequence_index": 1,
+                "phase_type": "systemic",
+                "event_date": date(2026, 1, 2),
                 "drug_exposure_start_date": date(2026, 1, 2),
                 "drug_source_value": "cisplatin",
                 "route_source_value": "intravenous",
@@ -102,6 +148,65 @@ def _case_with_drug_event(*, schedule_seed=None):
         ],
     )
     return CaseBundle({}, person, condition, episode)
+
+
+def test_attach_schedule_preserves_metadata_for_a_union_phase():
+    union_phase_id = "ici_monotherapy_or_ici_with_chemotherapy_squamous"
+    regimen = RegimenCandidate(
+        name="Pembrolizumab",
+        variant_cui=654,
+        sigs=[SimpleNamespace(regimen_cui=321)],
+        regimen="Pembrolizumab",
+        components={"pembrolizumab"},
+        source_phase_id="ici_monotherapy",
+    )
+    selected = SelectedProtocol(
+        protocol_id="union_test",
+        phases=(
+            SelectedRegimen(
+                phase_id=union_phase_id,
+                regimen=regimen,
+                sequence_index=4,
+            ),
+        ),
+    )
+    schedule = ProtocolSchedule(
+        administrations=(
+            SystemicAdministration(
+                date=date(2026, 1, 2),
+                component=Component(name="pembrolizumab", cui=123, drug_object=None),
+                phase_id=union_phase_id,
+                cycle_number=2,
+                route="intravenous",
+                regimen_cui=321,
+                variant_cui=654,
+            ),
+        ),
+        selected_protocol=selected,
+    )
+    episode = Treatment_Episode(
+        person_id=1,
+        condition_occurrence_id=1,
+        regimen_type="union_test",
+        regimen_category_id="union_test",
+    )
+
+    with _active_mappers():
+        event = episode.attach_schedule(schedule).drug_exposures[0]
+
+    assert event["phase_id"] == union_phase_id
+    assert event["regimen_cui"] == 321
+    assert event["regimen_name"] == "Pembrolizumab"
+    assert event["variant_cui"] == 654
+    assert event["curative_intent"] is False
+    assert event["phase_type"] == "systemic"
+    assert event["phase_sequence_index"] == 4
+    from scoop.export.synthetic_cohort import _event_link
+
+    link = _event_link("drug_exposure", 3, 1, event)
+    assert link["regimen_cui"] == 321
+    assert link["intent"] == "non_curative"
+    assert link["phase_sequence_index"] == 4
 
 
 def test_empty_schedule_exports_to_empty_bundle():
@@ -394,9 +499,9 @@ def test_export_case_composes_patient_condition_and_treatment_rows():
     assert len(result.condition_occurrences) == 1
     assert len(result.drug_exposures) == 1
     assert result.drug_exposures[0].person_id == person.person_id
-    assert len(result.episodes) == 1
-    assert len(result.episode_events) == 1
-    assert result.episode_events[0].event_id == result.drug_exposures[0].drug_exposure_id
+    assert len(result.episodes) == 3
+    assert len(result.episode_events) == 2
+    assert result.episode_events[-1].event_id == result.drug_exposures[0].drug_exposure_id
 
 
 def test_export_case_empty_treatment_needs_no_event_configuration():
@@ -416,6 +521,7 @@ def test_export_case_empty_treatment_needs_no_event_configuration():
         )
     condition.person = person
     person.condition = condition
+    _attach_disease_episode(person, condition)
     episode = Treatment_Episode(
         person_id=person.person_id,
         condition_occurrence_id=condition.condition_occurrence_id,
@@ -440,8 +546,8 @@ def test_export_case_empty_treatment_needs_no_event_configuration():
     assert result.person.person_id == person.person_id
     assert result.drug_exposures == []
     assert result.procedures == []
-    assert result.episodes == []
-    assert result.episode_events == []
+    assert len(result.episodes) == 1
+    assert len(result.episode_events) == 1
 
 
 def test_condition_episode_export_keeps_its_existing_nullable_fields():
@@ -454,7 +560,7 @@ def test_condition_episode_export_keeps_its_existing_nullable_fields():
                 Episode_Event(
                     episode_id=7,
                     event_id=12,
-                    episode_event_field_concept_id=1147127,
+                    episode_event_field_concept_id=condition_occurrence_field_concept_id(),
                 )
             ],
         )
@@ -465,3 +571,232 @@ def test_condition_episode_export_keeps_its_existing_nullable_fields():
     assert row.episode_object_concept_id == 23
     assert row.episode_concept_id is None
     assert row.episode_type_concept_id is None
+
+
+def _export_payloads(drug_events=(), procedure_events=(), gateway=None):
+    case = _case_with_drug_event()
+    case.treatment_episode.drug_exposures = list(drug_events)
+    case.treatment_episode.procedures = list(procedure_events)
+    with (
+        _active_mappers(),
+        patch.object(Person, "_collect_emitted_outputs", return_value=([], [], [], [])),
+        patch.object(
+            Condition_Occurrence,
+            "_collect_emitted_outputs",
+            return_value=([], [], [], []),
+        ),
+    ):
+        return export_case(case, gateway or _gateway())
+
+
+def _drug_event(phase_id, phase_order, cycle, event_day, *, intent=True, cui=123):
+    return {
+        "phase_id": phase_id,
+        "phase_sequence_index": phase_order,
+        "phase_type": "systemic",
+        "curative_intent": intent,
+        "regimen_cui": cui,
+        "cycle_number": cycle,
+        "drug_exposure_start_date": date(2026, 1, event_day),
+        "drug_source_value": "cisplatin",
+        "route_source_value": "intravenous",
+        "dose": 75,
+        "dose_unit": "mg",
+    }
+
+
+def _rt_event(phase_id, phase_order, fraction, event_day, *, intent=True):
+    return {
+        "phase_id": phase_id,
+        "phase_sequence_index": phase_order,
+        "phase_type": "radiotherapy",
+        "curative_intent": intent,
+        "fraction_number": fraction,
+        "procedure_date": date(2026, 1, event_day),
+        "procedure_source_value": "External beam radiotherapy",
+        "component_hemonc_cui": 9002,
+    }
+
+
+def test_single_phase_chemo_exports_regimen_cycles_and_drug_links():
+    result = _export_payloads(
+        [
+            _drug_event("adjuvant", 1, 1, 2),
+            _drug_event("adjuvant", 1, 2, 9),
+        ]
+    )
+    root = next(row for row in result.episodes if row.episode_concept_id == disease_episode_concept_id())
+    regimen = next(row for row in result.episodes if row.episode_concept_id == treatment_regimen_concept_id())
+    cycles = sorted(
+        (row for row in result.episodes if row.episode_concept_id == treatment_cycle_concept_id()),
+        key=lambda row: row.episode_number,
+    )
+
+    assert regimen.episode_parent_id == root.episode_id
+    assert regimen.episode_object_concept_id == 555
+    assert regimen.episode_number is None
+    assert [row.episode_number for row in cycles] == [1, 2]
+    assert all(row.episode_parent_id == regimen.episode_id for row in cycles)
+    assert [row.episode_start_date for row in cycles] == [date(2026, 1, 2), date(2026, 1, 9)]
+    assert {link.event_id for link in result.episode_events if link.episode_id in {row.episode_id for row in cycles}} == {
+        row.drug_exposure_id for row in result.drug_exposures
+    }
+    assert all(
+        link.episode_event_field_concept_id == drug_exposure_field_concept_id()
+        for link in result.episode_events
+        if link.episode_id in {row.episode_id for row in cycles}
+    )
+
+
+def test_drug_with_missing_cycle_number_exports_first_cycle_and_link():
+    result = _export_payloads([_drug_event("adjuvant", 1, None, 2)])
+
+    cycles = [row for row in result.episodes if row.episode_concept_id == 32532]
+    assert len(cycles) == 1
+    cycle = cycles[0]
+    assert cycle.episode_number == 1
+    assert any(
+        link.episode_id == cycle.episode_id
+        and link.event_id == result.drug_exposures[0].drug_exposure_id
+        and link.episode_event_field_concept_id == drug_exposure_field_concept_id()
+        for link in result.episode_events
+    )
+
+
+def test_multi_phase_regimens_follow_phase_sequence_order():
+    result = _export_payloads(
+        [
+            _drug_event("later", 2, 1, 20),
+            _drug_event("earlier", 1, 1, 3),
+            _drug_event("earlier", 1, 2, 9, cui=124),
+        ]
+    )
+    regimens = [row for row in result.episodes if row.episode_concept_id == treatment_regimen_concept_id()]
+
+    assert [row.episode_source_value for row in regimens] == [
+        "earlier:123",
+        "earlier:124",
+        "later:123",
+    ]
+    assert [row.episode_start_date for row in regimens] == [
+        date(2026, 1, 3),
+        date(2026, 1, 9),
+        date(2026, 1, 20),
+    ]
+
+
+def test_rt_course_fractions_and_concurrent_crt_are_siblings():
+    rt_only = _export_payloads(
+        procedure_events=[_rt_event("rt", 1, 1, 4), _rt_event("rt", 1, 2, 11)]
+    )
+    rt_course = next(row for row in rt_only.episodes if row.episode_concept_id == treatment_regimen_concept_id())
+    fractions = sorted(
+        (row for row in rt_only.episodes if row.episode_concept_id == treatment_cycle_concept_id()),
+        key=lambda row: row.episode_number,
+    )
+    assert rt_course.episode_source_value == "rt:rt"
+    assert [row.episode_number for row in fractions] == [1, 2]
+    assert [row.episode_start_date for row in fractions] == [date(2026, 1, 4), date(2026, 1, 11)]
+    assert all(row.episode_parent_id == rt_course.episode_id for row in fractions)
+    assert len(rt_only.procedures) == 2
+    assert {
+        link.event_id
+        for link in rt_only.episode_events
+        if link.episode_id in {row.episode_id for row in fractions}
+    } == {row.procedure_occurrence_id for row in rt_only.procedures}
+    assert all(
+        link.episode_event_field_concept_id == procedure_occurrence_field_concept_id()
+        for link in rt_only.episode_events
+        if link.episode_id in {row.episode_id for row in fractions}
+    )
+
+    concurrent = _export_payloads(
+        [_drug_event("conc_crt", 1, 1, 4)],
+        [_rt_event("conc_crt", 1, 1, 5)],
+    )
+    courses = [row for row in concurrent.episodes if row.episode_concept_id == treatment_regimen_concept_id()]
+    assert {row.episode_source_value for row in courses} == {"conc_crt:123", "conc_crt:rt"}
+    assert len({row.episode_parent_id for row in courses}) == 1
+
+
+def test_surgery_links_to_disease_episode_without_a_surgery_episode():
+    surgery = {
+        "phase_id": "surgery",
+        "phase_sequence_index": 2,
+        "phase_type": "surgery",
+        "procedure_date": date(2026, 1, 10),
+        "procedure_source_value": "Lung resection",
+        "component_hemonc_cui": 9003,
+    }
+    result = _export_payloads(
+        [_drug_event("neo", 1, 1, 2), _drug_event("adj", 3, 1, 18)],
+        [surgery],
+    )
+    root = next(row for row in result.episodes if row.episode_concept_id == disease_episode_concept_id())
+    procedure = result.procedures[0]
+
+    assert any(
+        link.episode_id == root.episode_id
+        and link.event_id == procedure.procedure_occurrence_id
+        and link.episode_event_field_concept_id == procedure_occurrence_field_concept_id()
+        for link in result.episode_events
+    )
+    assert len([row for row in result.episodes if row.episode_concept_id == treatment_regimen_concept_id()]) == 2
+    assert len(result.measurements) == 2
+
+
+def test_intent_measurements_use_runtime_intent_and_episode_field():
+    result = _export_payloads(
+        [
+            _drug_event("curative", 1, 1, 2, intent=True),
+            _drug_event("palliative", 2, 1, 8, intent=False),
+            _drug_event("unspecified", 3, 1, 15, intent=None),
+        ]
+    )
+
+    assert len(result.measurements) == 2
+    assert {row.measurement_concept_id for row in result.measurements} == {
+        intent_concept_id(TreatmentIntent.CURATIVE),
+        intent_concept_id(TreatmentIntent.NON_CURATIVE),
+    }
+    assert all(row.measurement_type_concept_id == 32817 for row in result.measurements)
+    assert all(row.meas_event_field_concept_id == episode_id_field_concept_id() for row in result.measurements)
+    assert all(row.measurement_event_id is not None for row in result.measurements)
+    assert {
+        row.measurement_event_id for row in result.measurements
+    } == {
+        row.episode_id
+        for row in result.episodes
+        if row.episode_concept_id == treatment_regimen_concept_id()
+        and row.episode_source_value in {"curative:123", "palliative:123"}
+    }
+    assert all(row.measurement_date in {date(2026, 1, 2), date(2026, 1, 8)} for row in result.measurements)
+
+
+def test_missing_regimen_concept_uses_zero_and_counts_miss():
+    result = _export_payloads([_drug_event("unmapped", 1, 1, 2, cui=987654)])
+    regimen = next(row for row in result.episodes if row.episode_concept_id == treatment_regimen_concept_id())
+
+    assert regimen.episode_object_concept_id == 0
+    assert result.regimen_concept_misses == 1
+
+
+def test_episode_source_value_overflow_raises_instead_of_truncating():
+    with pytest.raises(ValueError, match="exceeds 50 characters"):
+        _export_payloads([_drug_event("p" * 49, 1, 1, 2)])
+
+
+def test_episode_types_and_parent_hierarchy_are_consistent():
+    result = _export_payloads(
+        [_drug_event("phase", 1, 1, 2)],
+        [_rt_event("rt", 2, 1, 8)],
+    )
+    by_id = {row.episode_id: row for row in result.episodes}
+    root = next(row for row in result.episodes if row.episode_concept_id == disease_episode_concept_id())
+
+    assert all(row.episode_type_concept_id == 0 for row in result.episodes)
+    for row in result.episodes:
+        if row.episode_concept_id == treatment_regimen_concept_id():
+            assert row.episode_parent_id == root.episode_id
+        elif row.episode_concept_id == treatment_cycle_concept_id():
+            assert by_id[row.episode_parent_id].episode_concept_id == treatment_regimen_concept_id()

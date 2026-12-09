@@ -1,19 +1,26 @@
 
 from __future__ import annotations
+
 from datetime import date
 from typing import TYPE_CHECKING, Any
+
 from pydantic import Field, model_validator
-from .transforms import TransformableBase
-from scoop.vocabulary.gateway import get_active_vocabulary_mappers
+
 from scoop.profiles.context import reference_date_for_simulation, rng_for_case
-from .ids import condition_id_seq
-from ..schedule.timing import random_date
-from ..vocabulary.condition_resolver import get_condition_concept_resolver
+from scoop.vocabulary.gateway import get_active_vocabulary_mappers
+
 from ..export.omop import OmopExportBundle, as_datetime, require_populated_columns
+from ..schedule.timing import random_date
+from ..semantics import condition_occurrence_field_concept_id
+from ..vocabulary.condition_resolver import get_condition_concept_resolver
+from .ids import condition_id_seq
+from .transforms import TransformableBase
+
 if TYPE_CHECKING:
+    from omop_alchemy.cdm.model import Condition_Occurrence as OmopConditionOccurrence
+
     from .build import assign_regimen
     from .condition_episode import Condition_Episode
-    from omop_alchemy.cdm.model import Condition_Occurrence as OmopConditionOccurrence
 
 def _resolved_year_of_diagnosis(condition: "Condition_Occurrence") -> int | None:
     if condition.year_of_diagnosis is not None:
@@ -46,20 +53,6 @@ def _record_type_concept_id(event_table: str) -> int | None:
     return record_types(event_table) or None
 
 
-def _condition_event_field_concept_id() -> int | None:
-    """CDM Field concept naming condition_occurrence.condition_occurrence_id.
-
-    Read from the episode mapper rather than restated here, so the value a
-    measurement points at and the value an episode_event points at cannot drift
-    apart.
-    """
-
-    spec = get_active_vocabulary_mappers().episode_mapper(
-        "overarching_condition_episode"
-    )
-    return spec.event_field_concept_id("condition_occurrence")
-
-
 def _stage_label(condition: "Condition_Occurrence") -> str | None:
     for label in (condition.cancer_stage, condition.stage):
         if isinstance(label, str) and label:
@@ -84,7 +77,7 @@ def _build_metastasis_measurement(condition: "Condition_Occurrence") -> "Measure
             _condition_start_date(condition) or reference_date_for_simulation()
         ),
         measurement_event_id=condition.condition_occurrence_id,
-        meas_event_field_concept_id=_condition_event_field_concept_id(),
+        meas_event_field_concept_id=condition_occurrence_field_concept_id(),
         measurement_type_concept_id=_record_type_concept_id("measurement"),
         value_source_value=sampled_metastasis.concept_code,
     )
@@ -271,8 +264,9 @@ class Condition_Occurrence(TransformableBase):
     }
     
 
-from .person import Person
 from .condition_episode import Condition_Episode
-from .treatment_episode import Treatment_Episode
 from .measurement import Measurement
+from .person import Person
+from .treatment_episode import Treatment_Episode
+
 Condition_Occurrence.model_rebuild()

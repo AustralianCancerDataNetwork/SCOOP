@@ -1,13 +1,18 @@
 from __future__ import annotations
+
 from typing import Any
+
 from pydantic import Field, model_validator
 
+from ..semantics import condition_occurrence_field_concept_id, disease_episode_concept_id
 from .episode_base import Episode_Base, Episode_Event, condition_start_date_from_source
+
 
 class Condition_Episode(Episode_Base):
     """First-pass OMOP Episode wrapper for an initial condition presentation."""
 
     _episode_mapper_key = "overarching_condition_episode"
+    _default_episode_concept_id = staticmethod(disease_episode_concept_id)
     _episode_label = "Condition_Episode"
 
     condition_occurrence_id: int = Field(exclude=True)
@@ -50,17 +55,10 @@ class Condition_Episode(Episode_Base):
         return condition.condition_source_concept_id
 
     def _derive_episode_events(self) -> list[Episode_Event]:
-        spec = self._episode_spec()
-        event_field_concept_id = spec.event_field_concept_id("condition_occurrence")
-        if event_field_concept_id is None:
-            raise ValueError(
-                "The overarching_condition_episode mapper must declare an "
-                "episode_event_field_concept_id for condition_occurrence."
-            )
         return [
             Episode_Event(
                 episode_id=self.episode_id,
                 event_id=self.condition_occurrence_id,
-                episode_event_field_concept_id=event_field_concept_id,
+                episode_event_field_concept_id=condition_occurrence_field_concept_id(),
             )
         ]

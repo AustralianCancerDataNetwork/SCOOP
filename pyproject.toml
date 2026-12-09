@@ -8,7 +8,7 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "hemonc-alchemy[duckdb,omop]>=0.6.2,<0.7",
-    "omop-alchemy>=3.0.0,<4.0",
+    "omop-alchemy[semantics]>=3.0.0,<4.0",
     "oa-configurator[duckdb]>=2.1.0,<3.0.0",
     "pandas>=3.0.2",
     "psycopg[binary]>=3.2",
@@ -93,3 +93,10 @@ include = ["scoop*"]
 
 [project.entry-points."omop.config"]
 scoop = "scoop.config:ScoopConfig"
+
+[tool.pytest.ini_options]
+addopts = "-m 'not db_dialect and not postgres'"
+markers = [
+    "db_dialect: exercises a database dialect that must run in an isolated job",
+    "postgres: requires the configured PostgreSQL integration database",
+]

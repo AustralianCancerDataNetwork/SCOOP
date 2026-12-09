@@ -2,7 +2,8 @@ from enum import StrEnum
 
 
 class Modality(StrEnum):
-    """Explicit delivery axis for later schedule implementations."""
+    """Delivery modality of a treatment phase or event."""
 
     SYSTEMIC = "systemic"
     RADIOTHERAPY = "radiotherapy"
+    SURGERY = "surgery"

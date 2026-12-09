@@ -1,0 +1,32 @@
+# Disposable CI credentials. The source alias satisfies SCOOP's runtime config;
+# integration tests use only the separate test-only alias below.
+[connections.ci_source]
+dialect = "postgresql+psycopg"
+host = "localhost"
+port = 5432
+user = "test"
+password = "test"
+database_name = "postgres"
+
+[connections.ci_test]
+dialect = "postgresql+psycopg"
+host = "localhost"
+port = 5432
+user = "test"
+password = "test"
+database_name = "scoop_test"
+test_only = true
+
+[databases.ci_source]
+kind = "generic"
+connection = "ci_source"
+schema_name = "public"
+
+[databases.ci_test]
+kind = "generic"
+connection = "ci_test"
+schema_name = "public"
+
+[tools.scoop]
+hemonc_db = "ci_source"
+test_hemonc_db = "ci_test"

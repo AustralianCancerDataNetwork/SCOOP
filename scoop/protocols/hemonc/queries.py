@@ -133,27 +133,23 @@ def hemonc_subsumes_descendant_cuis(
 
 
 def omop_vocabulary_tables(session: so.Session) -> tuple[sa.Table, sa.Table]:
-    """Reflect the separate OMOP vocabulary tables used by HemOnc."""
-    bind = session.get_bind()
-    metadata = sa.MetaData()
-    try:
-        schema_map = bind.get_execution_options().get("schema_translate_map", {})
-        vocab_schema = schema_map.get("vocab")
-        if vocab_schema is None:
-            from omop_alchemy.config import get_cdm_context
+    """Return the omop-alchemy concept tables routed to the session's vocabulary schema."""
+    from omop_alchemy.cdm.model import Concept, Concept_Relationship
 
-            _, cdm_database = get_cdm_context()
-            vocab_schema = cdm_database.vocab_schema
-        concept = sa.Table("concept", metadata, schema=vocab_schema, autoload_with=bind)
-        relation = sa.Table(
-            "concept_relationship",
-            metadata,
-            schema=vocab_schema,
-            autoload_with=bind,
-        )
-    except sa.exc.NoSuchTableError as exc:
-        raise RuntimeError("The OMOP vocabulary tables are unavailable.") from exc
-    return concept, relation
+    schema_map = session.get_bind().get_execution_options().get("schema_translate_map", {})
+    if "vocab" in schema_map:
+        return Concept.__table__, Concept_Relationship.__table__
+
+    from omop_alchemy.config import get_cdm_context
+
+    _, cdm_database = get_cdm_context()
+    metadata = sa.MetaData()
+    return (
+        Concept.__table__.to_metadata(metadata, schema=cdm_database.vocab_schema),
+        Concept_Relationship.__table__.to_metadata(
+            metadata, schema=cdm_database.vocab_schema
+        ),
+    )
 
 
 def get_sig_component_stmt(

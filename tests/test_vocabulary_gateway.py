@@ -32,6 +32,43 @@ def test_default_gateway_constructs_mappers_lazily_and_caches_them():
     assert len(engine_calls) == 1
 
 
+def test_regimen_resolution_returns_none_without_a_vocabulary_engine():
+    gateway = DefaultVocabularyGateway(engine_factory=lambda: None)
+
+    assert gateway.resolve_regimen_concept(12345) is None
+    assert gateway.resolve_regimen_concept(12345) is None
+
+
+def test_regimen_resolution_caches_vocabulary_hits():
+    engine = sa.create_engine("sqlite://")
+    with engine.begin() as connection:
+        connection.exec_driver_sql("ATTACH DATABASE ':memory:' AS omop")
+    routed = engine.execution_options(schema_translate_map={"vocab": "omop"})
+    Concept.__table__.create(routed)
+    with routed.begin() as connection:
+        connection.execute(
+            Concept.__table__.insert(),
+            {
+                "concept_id": 991,
+                "concept_name": "Test regimen",
+                "domain_id": "Regimen",
+                "vocabulary_id": "HemOnc",
+                "concept_class_id": "Regimen",
+                "standard_concept": "S",
+                "concept_code": "12345",
+                "valid_start_date": date(2000, 1, 1),
+                "valid_end_date": date(2099, 12, 31),
+                "invalid_reason": None,
+            },
+        )
+    gateway = DefaultVocabularyGateway(engine_factory=lambda: routed)
+
+    assert gateway.resolve_regimen_concept(12345) == 991
+    assert gateway.resolve_regimen_concept(12345) == 991
+    assert gateway._regimen_concepts == {12345: 991}
+    engine.dispose()
+
+
 def test_profile_map_does_not_own_routes_components_or_genomic_results():
     gateway = DefaultVocabularyGateway(CONFIG_ROOT, engine_factory=lambda: None)
 

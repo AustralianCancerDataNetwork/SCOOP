@@ -11,7 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 import logging
-from typing import TYPE_CHECKING, Literal
+from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from ..protocols.candidates import assemble
 from ..protocols.hemonc.gateway import HemOncGateway
@@ -26,10 +27,21 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
+class ScheduleStatus(StrEnum):
+    """Outcome of turning a case's treatment into a dated schedule."""
+
+    SCHEDULED = "scheduled"
+    NON_HEMONC = "non_hemonc"
+    NO_SELECTION = "no_selection"
+    NO_CANDIDATES = "no_candidates"
+    UNRESOLVED = "unresolved"
+    NO_TREATMENT = "no_treatment"
+
+
 @dataclass(frozen=True)
 class ScheduleResolution:
     schedule: ProtocolSchedule | None
-    status: Literal["scheduled", "non_hemonc", "no_selection", "no_candidates"]
+    status: ScheduleStatus
     reason: str | None = None
 
 
@@ -100,13 +112,13 @@ def resolve_schedule_for_treatment(
     specs = _protocol_specs_to_try(treatment_episode, registry)
     if not specs:
         status = (
-            "non_hemonc"
+            ScheduleStatus.NON_HEMONC
             if treatment_episode.registry_resolver_type in {"nonhemonc", "non_hemonc"}
-            else "no_candidates"
+            else ScheduleStatus.NO_CANDIDATES
         )
         reason = (
             None
-            if status == "non_hemonc"
+            if status is ScheduleStatus.NON_HEMONC
             else "No registry protocol matched the treatment"
         )
         return ScheduleResolution(None, status, reason)
@@ -131,13 +143,14 @@ def resolve_schedule_for_treatment(
             reasons.append(selected.reason)
             continue
         return ScheduleResolution(
-            schedule(selected, start_date, seed, schedule_config), "scheduled"
+            schedule(selected, start_date, seed, schedule_config),
+            ScheduleStatus.SCHEDULED,
         )
     if not had_candidates:
         return ScheduleResolution(
             None,
-            "no_candidates",
+            ScheduleStatus.NO_CANDIDATES,
             "No HemOnc candidates matched the registry phases",
         )
     reason = "; ".join(dict.fromkeys(reasons)) or "No candidate passed selection"
-    return ScheduleResolution(None, "no_selection", reason)
+    return ScheduleResolution(None, ScheduleStatus.NO_SELECTION, reason)
