@@ -32,6 +32,22 @@ def test_numeric_distribution_rounds_configured_and_default_decimals() -> None:
         assert value == round(value, expected_places)
 
 
+def test_numeric_distribution_uniform_integers_reach_both_ends() -> None:
+    distribution = NumericDistribution(min_value=2015, max_value=2020, as_int=True)
+
+    years = {distribution.sample(random.Random(seed)) for seed in range(100)}
+
+    assert years == {2015, 2016, 2017, 2018, 2019, 2020}
+
+
+def test_numeric_distribution_rounds_integers_to_nearest() -> None:
+    below = NumericDistribution(mean=69.8, sd=0.01, as_int=True)
+    above = NumericDistribution(mean=70.2, sd=0.01, as_int=True)
+
+    assert below.sample(random.Random(7)) == 70   # not rounded down
+    assert above.sample(random.Random(7)) == 70   # not rounded up
+
+
 def test_profile_yaml_decimals_reach_the_sampled_weight() -> None:
     raw = yaml.safe_load((PROFILES_ROOT / "nsclc" / "nsclc.yaml").read_text())
     graph = TransformationGraph.model_validate(raw["graph"])
