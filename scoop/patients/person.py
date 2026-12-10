@@ -48,7 +48,7 @@ class Person(TransformableBase):
 
     ## measurement transformation fields - handled in measurement_mapper config
     smoking_history: str = "never"  
-    ecog: int = 2 # todo: enforce appropriate range
+    ecog: str | None = None
     weight: float = 75.0
     variant: str = "none"
     graph_sample: dict[str, Any] | None = Field(default=None, exclude=True, repr=False)

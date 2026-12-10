@@ -163,6 +163,7 @@ def _build_person_fields(graph_sample: dict[str, Any]) -> dict[str, Any]:
         "age": graph_sample.get("person.age", 70),
         "smoking_history": graph_sample.get("person.smoking_history", "never"),
         "weight": graph_sample.get("person.weight", 75.0),
+        "ecog": graph_sample.get("person.performance_status"),
         "graph_sample": graph_sample,
     }
 
