@@ -15,10 +15,19 @@ graph:
     # graph and inherited as upstream state.
 
     person.chemo_ici_eligible:
-      type: categorical
-      distribution:
-        eligible: 0.5
-        ineligible: 0.5
+      type: branch
+      rules: 
+      - if: { person.performance_status: ps0 }
+        then: eligible
+      - if: { person.performance_status: ps1 }
+        then: eligible
+      - if: { person.performance_status: ps2 }
+        then: ineligible
+      - if: { person.performance_status: ps3 }
+        then: ineligible
+      - if: { person.performance_status: ps4 }
+        then: ineligible
+      default: eligible
 
     condition_episode.chemo_eligible:
       type: branch

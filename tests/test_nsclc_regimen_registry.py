@@ -412,28 +412,25 @@ class NSCLCRegistryTests(unittest.TestCase):
             (
                 "neoadjuvant_or_perioperative_ici_w_chemo",
                 {
-                    "person.chemo_ici_eligible": "eligible",
                     "condition_occurrence.biomarker": "none",
                     "condition_occurrence.pdl1_binary": "present",
-                    "person.performance_status": "ps0",
+                    "person.performance_status": "ps1",
                 },
             ),
             (
                 "adjuvant_pembrolizumab",
                 {
-                    "person.chemo_ici_eligible": "ineligible",
                     "condition_occurrence.pdl1_binary": "absent",
                     "condition_occurrence.biomarker": "none",
-                    "person.performance_status": "ps1",
+                    "person.performance_status": "ps2",
                 },
             ),
             (
                 "adjuvant_atezolizumab_pembrolizumab",
                 {
-                    "person.chemo_ici_eligible": "ineligible",
                     "condition_occurrence.pdl1_binary": "present",
                     "condition_occurrence.biomarker": "none",
-                    "person.performance_status": "ps1",
+                    "person.performance_status": "ps2",
                 },
             ),
             (
@@ -441,7 +438,6 @@ class NSCLCRegistryTests(unittest.TestCase):
                 {
                     "condition_occurrence.biomarker": "egfr",
                     "person.performance_status": "ps3",
-                    "person.chemo_ici_eligible": "eligible",
                 },
             ),
             (
@@ -449,7 +445,6 @@ class NSCLCRegistryTests(unittest.TestCase):
                 {
                     "condition_occurrence.biomarker": "egfr",
                     "person.performance_status": "ps1",
-                    "person.chemo_ici_eligible": "eligible",
                 },
             ),
             (
@@ -457,7 +452,6 @@ class NSCLCRegistryTests(unittest.TestCase):
                 {
                     "condition_occurrence.biomarker": "alk",
                     "person.performance_status": "ps1",
-                    "person.chemo_ici_eligible": "eligible",
                 },
             ),
         ]

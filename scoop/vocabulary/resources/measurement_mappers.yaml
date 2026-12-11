@@ -8,6 +8,7 @@ ecog:
   measurement_concept_id: semantics:measurements_numeric.performance_status_measurements.ecog_performance_status
   type: numeric
   drop: true
+  value_proxy_map: {ps0: 0, ps1: 1, ps2: 2, ps3: 3, ps4: 4}
 pdl1:
   measurement_concept_id: 1092026        # Tumor area infiltrated with PD-L1 expressing
                                          # immune cells/Total tumor area [Area Fraction]

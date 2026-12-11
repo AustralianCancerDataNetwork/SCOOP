@@ -52,7 +52,10 @@ class NumericDistribution(BaseDistribution):
         if not self.sd:
             if self.min_value is None or self.max_value is None:
                 raise ValueError(f"Uniform sampling requires min_value and max_value: {self.name}")
-            val = rng.uniform(self.min_value, self.max_value)
+            if self.as_int: # Needed for uniformity, otherwise ends of range are lower prob
+                val=rng.randint(round(self.min_value), round(self.max_value))
+            else:
+                val = rng.uniform(self.min_value, self.max_value)
         else:
             val = rng.gauss(self.mean, self.sd)
 
@@ -63,7 +66,7 @@ class NumericDistribution(BaseDistribution):
             val = min(self.max_value, val)
 
         if self.as_int:
-            return int(val)
+            return int(round(val))
         return round(val, self.decimals) if self.decimals is not None else round(val, 6)
     
 
