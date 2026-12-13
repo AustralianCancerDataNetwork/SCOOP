@@ -1,30 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
 from pathlib import Path
 from typing import Mapping, TypeAlias
 
 from yaml import safe_load
 
 from ..protocols.spec import ProtocolSpec
-
-
-class SequenceTemplate(StrEnum):
-    """Observed bundle-level recipe labels from the pre-refactor registry."""
-
-    ADJUVANT = "adjuvant"
-    POSTOPERATIVE = "postoperative"
-    CONCURRENT = "concurrent"
-    SEQUENTIAL = "sequential"
-
-
-class PhaseTiming(StrEnum):
-    """Observed timing value attached to one recipe phase."""
-
-    PRE = "pre"
-    POST = "post"
-    CONCURRENT = "concurrent"
 
 
 @dataclass(frozen=True)
@@ -58,22 +40,6 @@ class Choice:
 
 
 @dataclass(frozen=True)
-class RecipeStep:
-    reference: PhaseRef | ProtocolRef
-    timing: PhaseTiming | None = None
-
-
-@dataclass(frozen=True)
-class Recipe:
-    steps: tuple[RecipeStep, ...]
-    sequence_template: SequenceTemplate | None = None
-
-    def __post_init__(self) -> None:
-        if not self.steps:
-            raise ValueError("Recipe must contain at least one step")
-
-
-@dataclass(frozen=True)
 class NonHemOnc:
     intervention_id: str
     label: str
@@ -87,7 +53,7 @@ class NonHemOnc:
             raise ValueError("NonHemOnc.label cannot be empty")
 
 
-ResolutionForm: TypeAlias = PhaseRef | ProtocolRef | Choice | Recipe | NonHemOnc
+ResolutionForm: TypeAlias = PhaseRef | ProtocolRef | Choice | NonHemOnc
 
 
 @dataclass(frozen=True)
@@ -116,7 +82,6 @@ class ResolvedIntervention:
     intervention_id: str
     protocols: tuple[ProtocolSpec, ...] = ()
     phase_refs: tuple[PhaseRef, ...] = ()
-    recipe: Recipe | None = None
     non_hemonc: NonHemOnc | None = None
     alternatives: tuple["ResolvedIntervention", ...] = ()
     technique: str | None = None
@@ -198,8 +163,6 @@ class InterventionCatalog:
                         f"choice member {member!r}"
                     )
                 referenced_internal.add(member)
-            for reference in _recipe_references(spec.resolution):
-                self._validate_reference(reference, spec.intervention_id)
 
             if isinstance(spec.resolution, PhaseRef | ProtocolRef):
                 self._validate_reference(spec.resolution, spec.intervention_id)
@@ -319,12 +282,6 @@ def _choice_members(resolution: ResolutionForm) -> tuple[str, ...]:
     return resolution.intervention_ids if isinstance(resolution, Choice) else ()
 
 
-def _recipe_references(resolution: ResolutionForm) -> tuple[PhaseRef | ProtocolRef, ...]:
-    if not isinstance(resolution, Recipe):
-        return ()
-    return tuple(step.reference for step in resolution.steps)
-
-
 def _parse_intervention(
     intervention_id: str,
     raw: object,
@@ -374,23 +331,6 @@ def _parse_resolution(intervention_id: str, raw: object) -> ResolutionForm:
         ):
             raise ValueError(f"Invalid choice resolution for {intervention_id!r}")
         return Choice(tuple(value["intervention_ids"]))
-    if kind == "recipe":
-        if not isinstance(value, dict):
-            raise ValueError(f"Invalid recipe resolution for {intervention_id!r}")
-        allowed = {"sequence_template", "steps"}
-        unknown = set(value) - allowed
-        if unknown:
-            raise ValueError(
-                f"Recipe {intervention_id!r} has unknown field(s): {sorted(unknown)}"
-            )
-        steps = tuple(
-            _parse_recipe_step(intervention_id, step) for step in value["steps"]
-        )
-        sequence = value.get("sequence_template")
-        return Recipe(
-            steps=steps,
-            sequence_template=SequenceTemplate(sequence) if sequence is not None else None,
-        )
     if kind == "non_hemonc":
         if not isinstance(value, dict):
             raise ValueError(f"Invalid non_hemonc resolution for {intervention_id!r}")
@@ -408,26 +348,4 @@ def _parse_resolution(intervention_id: str, raw: object) -> ResolutionForm:
         )
     raise ValueError(
         f"Intervention {intervention_id!r} has unknown resolution form {kind!r}"
-    )
-
-
-def _parse_recipe_step(intervention_id: str, raw: object) -> RecipeStep:
-    if not isinstance(raw, dict) or set(raw) - {"ref", "timing"}:
-        raise ValueError(f"Invalid recipe step for {intervention_id!r}")
-    ref = raw.get("ref")
-    if not isinstance(ref, dict) or len(ref) != 1:
-        raise ValueError(f"Recipe step in {intervention_id!r} needs one ref")
-    kind, value = next(iter(ref.items()))
-    if kind == "phase":
-        if not isinstance(value, dict) or set(value) - {"id", "technique"}:
-            raise ValueError(f"Invalid phase recipe reference in {intervention_id!r}")
-        reference = PhaseRef(value["id"], value.get("technique"))
-    elif kind == "protocol":
-        reference = ProtocolRef(value)
-    else:
-        raise ValueError(f"Invalid recipe reference {kind!r} in {intervention_id!r}")
-    timing = raw.get("timing")
-    return RecipeStep(
-        reference=reference,
-        timing=PhaseTiming(timing) if timing is not None else None,
     )

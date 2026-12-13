@@ -69,10 +69,8 @@ def _protocol_specs_to_try(
 
     `bundle_recipe_id` is only a real registry protocol id for a plain
     protocol reference; everything else (a single phase, a Choice's
-    alternatives, a Recipe's steps) lives in `bundle_phase_summary` instead,
-    tried in order until one has HemOnc coverage. A multi-step Recipe is not
-    combined into one merged schedule -- each step is tried on its own and
-    only the first that resolves gets scheduled.
+    alternatives) lives in `bundle_phase_summary` instead,
+    tried in order until one has HemOnc coverage.
     """
 
     if treatment_episode.bundle_recipe_id and not treatment_episode.bundle_phase_summary:

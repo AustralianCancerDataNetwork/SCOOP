@@ -7,7 +7,7 @@ This is a simulation mapping. It does not judge whether a regimen is clinically 
 ## The matching path
 
 1. **The patient pathway** samples patient and disease fields and reaches a treatment endpoint in a transformation graph.
-2. **The intervention catalog** connects that endpoint to a treatment phase, a multi-phase protocol, a choice between interventions, a recipe, or a non-HemOnc outcome such as surgery.
+2. **The intervention catalog** connects that endpoint to a treatment phase, a multi-phase protocol, a choice between interventions, or a non-HemOnc outcome such as surgery.
 3. **The protocol registry** describes each HemOnc-backed phase: its condition context, component requirements, broad treatment categories, and optional study restrictions.
 4. **The HemOnc source** is searched for candidate variants and instructions that meet those requirements. The configured vocabulary and HemOnc access must be available for this step.
 
@@ -41,7 +41,7 @@ This is a source-candidate filter, not a complete clinical rule. A matching resu
 
 ## One phase or several
 
-Use one phase when the endpoint corresponds to one treatment period. A protocol groups phases that belong to one broader course. A `Choice` represents alternatives; SCOOP retains the alternatives as alternatives rather than treating them as components to administer together. A recipe describes a sequence or concurrent arrangement that cannot be represented as a single HemOnc phase. Non-HemOnc outcomes represent decisions outside the HemOnc regimen model.
+Use one phase when the endpoint corresponds to one treatment period. A protocol groups phases that belong to one broader course; its phases run in listed order, each starting the day after the previous phase's last administration. A `Choice` represents alternatives; SCOOP retains the alternatives as alternatives rather than treating them as components to administer together. Non-HemOnc outcomes represent decisions outside the HemOnc regimen model.
 
 An endpoint with no declared or resolvable treatment mapping should remain visibly unresolved. Do not add a broad candidate query merely to make every endpoint return a regimen.
 

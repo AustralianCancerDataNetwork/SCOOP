@@ -22,14 +22,6 @@ from scoop.schedule.systemic import Component
 from scoop.selection.choose import (
     SelectedProtocol,
     SelectedRegimen,
-    apply_recipe_timing,
-)
-from scoop.selection.interventions import (
-    PhaseRef,
-    PhaseTiming,
-    Recipe,
-    RecipeStep,
-    SequenceTemplate,
 )
 
 
@@ -260,7 +252,7 @@ def test_assign_regimen_accepts_an_explicit_schedule_without_legacy_lookup():
     assert len(episode.drug_exposures) == 1
 
 
-def test_recipe_timing_sequences_ordered_phases():
+def test_phase_timing_as_listed():
     first = _selected(StubSignature("cisplatin")).phases[0]
     second_regimen = RegimenCandidate(
         name="radiation",
@@ -276,18 +268,8 @@ def test_recipe_timing_sequences_ordered_phases():
             SelectedRegimen(phase_id="post", regimen=second_regimen),
         ),
     )
-    recipe = Recipe(
-        steps=(
-            # The first signature is a systemic phase and the second is a
-            # procedure phase; timing is intentionally declared here.
-            RecipeStep(PhaseRef("pre"), timing=PhaseTiming.PRE),
-            RecipeStep(PhaseRef("post"), timing=PhaseTiming.POST),
-        ),
-        sequence_template=SequenceTemplate.POSTOPERATIVE,
-    )
 
-    annotated = apply_recipe_timing(selected, recipe)
-    result = schedule(annotated, date(2026, 1, 1), seed=11)
+    result = schedule(selected, date(2026, 1, 1), seed=11)
 
     assert result.phase_start_dates == {
         "pre": date(2026, 1, 1),
@@ -297,40 +279,6 @@ def test_recipe_timing_sequences_ordered_phases():
         date(2026, 1, 1),
         date(2026, 1, 2),
     ]
-
-
-def test_recipe_timing_keeps_concurrent_phases_on_one_anchor_date():
-    first = _selected(StubSignature("cisplatin")).phases[0]
-    second_regimen = RegimenCandidate(
-        name="radiation",
-        variant_cui=2,
-        sigs=[StubSignature("External beam radiotherapy")],
-        regimen="radiation",
-        components={"External beam radiotherapy"},
-    )
-    selected = SelectedProtocol(
-        protocol_id="protocol",
-        phases=(
-            SelectedRegimen(phase_id="systemic", regimen=first.regimen),
-            SelectedRegimen(phase_id="radiation", regimen=second_regimen),
-        ),
-    )
-    annotated = apply_recipe_timing(
-        selected,
-        Recipe(
-            steps=(
-                RecipeStep(PhaseRef("systemic"), timing=PhaseTiming.CONCURRENT),
-                RecipeStep(PhaseRef("radiation"), timing=PhaseTiming.CONCURRENT),
-            ),
-            sequence_template=SequenceTemplate.CONCURRENT,
-        ),
-    )
-    result = schedule(annotated, date(2026, 1, 1), seed=11)
-
-    assert result.phase_start_dates == {
-        "systemic": date(2026, 1, 1),
-        "radiation": date(2026, 1, 1),
-    }
 
 
 def test_phase_blocks_use_full_prior_cycles_and_preserve_same_day_components():
@@ -607,12 +555,10 @@ def test_unknown_phase_end_raises_before_returning_a_partial_schedule():
             SelectedRegimen(
                 phase_id="pre",
                 regimen=_selected(first).phases[0].regimen,
-                timing=PhaseTiming.PRE,
             ),
             SelectedRegimen(
                 phase_id="post",
                 regimen=_selected(StubSignature()).phases[0].regimen,
-                timing=PhaseTiming.POST,
             ),
         ),
     )

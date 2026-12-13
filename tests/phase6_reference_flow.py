@@ -34,9 +34,6 @@ Design decisions recorded here, not silently assumed:
   question -- see the accompanying report), so every alternative is resolved,
   assembled, and (independently) run through `select()`, and all of them are
   recorded.
-- `Recipe` steps are resolved and assembled per step (each step's own
-  `PhaseRef`/`ProtocolRef`), but no timeline/rollout semantics are invented;
-  that is explicitly out of scope until Phase 7 per the phased delivery plan.
 - `NonHemOnc` endpoints are recorded as-is and are not run through
   `assemble()`/`select()` at all, per BRG-9: they never touch the HemOnc
   gateway by design.
@@ -79,7 +76,6 @@ from scoop.selection.interventions import (
     NonHemOnc,
     PhaseRef,
     ProtocolRef,
-    Recipe,
     ResolvedIntervention,
 )
 
@@ -162,19 +158,6 @@ def summarize_resolved(resolved: ResolvedIntervention) -> dict[str, Any]:
             "label": non_hemonc.label,
             "concept_domain": non_hemonc.concept_domain,
             "concept_value": non_hemonc.concept_value,
-        }
-    if resolved.recipe is not None:
-        recipe = resolved.recipe
-        return {
-            "form": "recipe",
-            "sequence_template": recipe.sequence_template.value if recipe.sequence_template else None,
-            "steps": [
-                {
-                    "timing": step.timing.value if step.timing else None,
-                    "reference": _summarize_reference(step.reference),
-                }
-                for step in recipe.steps
-            ],
         }
     if resolved.alternatives:
         return {
@@ -284,14 +267,6 @@ def _walk(
         record["alternatives"] = [
             _walk(alt, registry=registry, gateway=gateway, context=context, seed=seed)
             for alt in resolved.alternatives
-        ]
-        return record
-    if resolved.recipe is not None:
-        record["steps"] = [
-            assemble_and_select(
-                step.reference, registry=registry, gateway=gateway, context=context, seed=seed
-            )
-            for step in resolved.recipe.steps
         ]
         return record
     if resolved.protocols:

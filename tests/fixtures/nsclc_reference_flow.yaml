@@ -548,16 +548,12 @@ endpoints:
       decision_id: concurrent_crt
       graph_endpoint: concurrent_crt
     resolved:
-      form: recipe
-      sequence_template: concurrent
-      steps:
-      - timing: concurrent
-        reference:
-          kind: phase
-          phase_id: conc_crt
-          technique: null
-    steps:
-    - target: conc_crt
+      form: phase
+      phase_ids:
+      - conc_crt
+      technique: null
+    assembly:
+      target: conc_crt
       candidates:
       - name: conc_crt
         fan_out_reason: null

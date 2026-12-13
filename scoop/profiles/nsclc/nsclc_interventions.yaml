@@ -91,13 +91,8 @@ interventions:
   - condition_occurrence.egfr
   - condition_occurrence.pdl1_binary
   resolution:
-    recipe:
-      sequence_template: concurrent
-      steps:
-      - ref:
-          phase:
-            id: conc_crt
-        timing: concurrent
+    phase:
+      id: conc_crt
 - intervention_id: sequential_crt_adjuvant_osimertinib
   requires:
   - condition_episode.sequential_crt_eligible

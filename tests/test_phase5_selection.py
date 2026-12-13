@@ -22,12 +22,8 @@ from scoop.selection.interventions import (
     InterventionSpec,
     NonHemOnc,
     PhaseRef,
-    PhaseTiming,
     ProtocolRef,
-    Recipe,
-    RecipeStep,
     ResolvedIntervention,
-    SequenceTemplate,
 )
 
 
@@ -95,16 +91,6 @@ def test_all_intervention_forms_resolve_and_context_is_restricted():
             "phase_choice",
             Choice(("phase_endpoint", "protocol_endpoint")),
         ),
-        "recipe_endpoint": InterventionSpec(
-            "recipe_endpoint",
-            Recipe(
-                steps=(
-                    RecipeStep(PhaseRef("phase"), timing=PhaseTiming.PRE),
-                    RecipeStep(ProtocolRef("protocol"), timing=PhaseTiming.POST),
-                ),
-                sequence_template=SequenceTemplate.POSTOPERATIVE,
-            ),
-        ),
         "non_hemonc_endpoint": InterventionSpec(
             "non_hemonc_endpoint",
             NonHemOnc("non_hemonc_endpoint", "surgery"),
@@ -135,9 +121,6 @@ def test_all_intervention_forms_resolve_and_context_is_restricted():
     assert protocol.protocols == (protocols["protocol"],)
     choice = bridge.resolve(_decision("phase_choice"), PatientContext({}))
     assert len(choice.alternatives) == 2
-    recipe = bridge.resolve(_decision("recipe_endpoint"), PatientContext({}))
-    assert recipe.recipe is not None
-    assert recipe.recipe.sequence_template is SequenceTemplate.POSTOPERATIVE
     non_hemonc = bridge.resolve(_decision("non_hemonc_endpoint"), PatientContext({}))
     assert non_hemonc.non_hemonc is not None
 

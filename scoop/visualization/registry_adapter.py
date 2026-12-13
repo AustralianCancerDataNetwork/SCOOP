@@ -13,7 +13,6 @@ from ..selection.interventions import (
     NonHemOnc,
     PhaseRef,
     ProtocolRef,
-    Recipe,
 )
 
 
@@ -129,22 +128,6 @@ def _resolver_for_intervention(intervention_id: str, resolution: Any) -> Resolve
         return ComponentQueryResolver(type="protocol", group_id=resolution.protocol_id)
     if isinstance(resolution, Choice):
         return CompositeResolver(type="composite", members=resolution.intervention_ids)
-    if isinstance(resolution, Recipe):
-        phases = tuple(
-            BundlePhaseView(
-                phase_id=getattr(step.reference, "phase_id", getattr(step.reference, "protocol_id", "")),
-                source_type=type(step.reference).__name__.lower(),
-                source_entry_id=intervention_id,
-                notes=step.timing.value if step.timing is not None else None,
-            )
-            for step in resolution.steps
-        )
-        return BundleRecipeResolver(
-            type="bundle_recipe",
-            group_id=intervention_id,
-            phases=phases,
-            sequence_template=resolution.sequence_template.value if resolution.sequence_template else None,
-        )
     if isinstance(resolution, NonHemOnc):
         return ResolverView(
             type="non_hemonc",
@@ -187,24 +170,8 @@ def load_visual_registry(
             )
 
     groups = {phase_id: _group_from_phase(phase) for phase_id, phase in registry.source_phases.items()}
-    bundles: dict[str, BundleView] = {}
-    if catalog is not None:
-        for intervention_id, spec in catalog.specs.items():
-            if isinstance(spec.resolution, Recipe):
-                bundles[intervention_id] = BundleView(
-                    sequence_template=spec.resolution.sequence_template.value if spec.resolution.sequence_template else None,
-                    phases=tuple(
-                        BundlePhaseView(
-                            phase_id=getattr(step.reference, "phase_id", getattr(step.reference, "protocol_id", "")),
-                            source_type=type(step.reference).__name__.lower(),
-                            source_entry_id=intervention_id,
-                        )
-                        for step in spec.resolution.steps
-                    ),
-                )
     return VisualizationRegistry(
         label=registry.label,
         entries=entries,
         hemonc_groups=groups,
-        hemonc_bundle_groups=bundles,
     )
