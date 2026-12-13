@@ -20,7 +20,6 @@ from hemonc_alchemy.toolkit.analytics.treatment.scheduling import (
 from hemonc_alchemy.toolkit.analytics.treatment.scheduling.tokens import Day
 
 from ..selection.choose import SelectedProtocol
-from ..selection.interventions import PhaseTiming
 from .sampling import sample_phase
 from .systemic import BaseRandomSampler, Component
 
@@ -115,7 +114,7 @@ def schedule(
     """Roll selected HemOnc signatures into typed administration records.
 
     HemOnc owns each phase's cycle dates. SCOOP owns patient sampling and
-    recipe sequencing (including the existing last-delivery-plus-one rule).
+    phase sequencing (including the existing last-delivery-plus-one rule).
     """
 
     if not isinstance(selected_protocol, SelectedProtocol):
@@ -127,11 +126,7 @@ def schedule(
     administrations: list[Administration] = []
     skipped_phases: list[str] = []
     phase_start_dates: dict[str, date] = {}
-    has_timing = any(
-        selected.timing is not None for selected in selected_protocol.phases
-    )
     cursor_date = start_date.date() if isinstance(start_date, datetime) else start_date
-    concurrent_anchor = cursor_date
     for phase_index, selected in enumerate(selected_protocol.phases, start=1):
         sigs = list(selected.regimen.sigs)
         phase_id = selected.phase_id
@@ -145,8 +140,6 @@ def schedule(
             )
 
         phase_start = cursor_date
-        if has_timing and selected.timing is PhaseTiming.CONCURRENT:
-            phase_start = concurrent_anchor
         phase_start_dates[phase_id] = phase_start
         deliveries = _phase_schedule(
             sigs,
@@ -159,11 +152,10 @@ def schedule(
             _administration_from_event(event, phase_id=phase_id, sampler=dose_sampler)
             for event in deliveries
         ])
-        if has_timing and deliveries and selected.timing is not PhaseTiming.CONCURRENT:
+        if deliveries:
             cursor_date = max(
                 item.date for item in phase_administrations
             ) + timedelta(days=1)
-            concurrent_anchor = cursor_date
         administrations.extend(phase_administrations)
 
     administrations.sort(

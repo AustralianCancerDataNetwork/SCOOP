@@ -23,13 +23,8 @@ interventions:
     requires:
       - condition_episode.crt_eligible
     resolution:
-      recipe:
-        sequence_template: concurrent
-        steps:
-          - ref:
-              phase:
-                id: conc_crt
-            timing: concurrent
+      phase: 
+        id: conc_crt
   - intervention_id: surgery_only
     requires:
       - condition_episode.operability

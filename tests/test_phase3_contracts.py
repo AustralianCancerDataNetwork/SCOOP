@@ -25,11 +25,7 @@ from scoop.selection.interventions import (
     NonHemOnc,
     PhaseRef,
     ProtocolRef,
-    Recipe,
-    RecipeStep,
     ResolvedIntervention,
-    PhaseTiming,
-    SequenceTemplate,
 )
 from scoop.vocabulary.gateway import FakeVocabularyGateway, VocabularyGateway
 
@@ -57,28 +53,6 @@ def test_stage_boundary_objects_are_frozen_and_serializable():
     assert NoDecision(reason="no active endpoint") == NoDecision(
         reason="no active endpoint"
     )
-
-
-def test_intervention_forms_and_sequence_metadata_are_inspectable():
-    recipe = Recipe(
-        steps=(
-            RecipeStep(PhaseRef("systemic"), timing=PhaseTiming.PRE),
-            RecipeStep(ProtocolRef("radiation"), timing=PhaseTiming.POST),
-        ),
-        sequence_template=SequenceTemplate.POSTOPERATIVE,
-    )
-    spec = InterventionSpec(
-        intervention_id="fixture_endpoint",
-        resolution=recipe,
-        requires=("person.performance_status",),
-        source_profile="fixture",
-    )
-
-    assert spec.resolution.steps[0].timing == PhaseTiming.PRE
-    assert spec.resolution.sequence_template == SequenceTemplate.POSTOPERATIVE
-    assert Choice(("a", "b")).intervention_ids == ("a", "b")
-    assert NonHemOnc("surgery", "surgery-only").label == "surgery-only"
-    assert ResolvedIntervention("fixture_endpoint", recipe=recipe).recipe == recipe
 
 
 def test_gateway_fakes_conform_without_external_state():

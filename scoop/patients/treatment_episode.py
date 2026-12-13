@@ -9,7 +9,7 @@ from ..profiles.context import get_active_simulation_context
 from ..schedule.bridge import ScheduleStatus
 from ..schedule.payloads import schedule_event_payloads
 from ..schedule.rollout import ProtocolSchedule
-from ..selection.interventions import InterventionCatalog, Recipe
+from ..selection.interventions import InterventionCatalog
 from ..semantics import treatment_regimen_concept_id
 from .episode_base import Episode_Base
 from .transforms import TransformableBase
@@ -160,7 +160,6 @@ def build_graph_outcome(
     graph_alias_used = None
     spec = intervention_catalog.specs[primary_category_id]
     resolver_type = type(spec.resolution).__name__.lower()
-    bundle_recipe_id = primary_category_id if isinstance(spec.resolution, Recipe) else None
 
     return GraphOutcome(
         primary_category_id=primary_category_id,
@@ -171,5 +170,4 @@ def build_graph_outcome(
         modifiers=_extract_modifiers(graph_sample),
         raw_sample=graph_sample,
         resolver_type=resolver_type,
-        bundle_recipe_id=bundle_recipe_id,
     )

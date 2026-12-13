@@ -19,7 +19,6 @@ from ..selection.interventions import (
     NonHemOnc,
     PhaseRef,
     ProtocolRef,
-    Recipe,
 )
 from .condition_episode import Condition_Episode
 from .condition_occurrence import Condition_Occurrence
@@ -385,25 +384,8 @@ def assign_regimen(condition_occurrence: Condition_Occurrence, **overrides: Any)
     )
     resolution = entry.resolution
     bundle_kwargs: dict[str, Any] = {}
-    if isinstance(resolution, Recipe):
-        bundle_kwargs = {
-            "bundle_recipe_id": outcome.primary_category_id,
-            "bundle_sequence_template": (
-                resolution.sequence_template.value
-                if resolution.sequence_template is not None
-                else None
-            ),
-            "bundle_phase_summary": [
-                {
-                    "phase_id": getattr(step.reference, "phase_id", None),
-                    "protocol_id": getattr(step.reference, "protocol_id", None),
-                    "timing": step.timing.value if step.timing is not None else None,
-                    "source_type": type(step.reference).__name__.lower(),
-                }
-                for step in resolution.steps
-            ],
-        }
-    elif isinstance(resolution, ProtocolRef):
+
+    if isinstance(resolution, ProtocolRef):
         bundle_kwargs = {"bundle_recipe_id": resolution.protocol_id}
     elif isinstance(resolution, PhaseRef):
         bundle_kwargs = {

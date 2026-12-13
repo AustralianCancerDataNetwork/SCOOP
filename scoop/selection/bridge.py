@@ -11,7 +11,6 @@ from .interventions import (
     NonHemOnc,
     PhaseRef,
     ProtocolRef,
-    Recipe,
     ResolvedIntervention,
 )
 
@@ -99,11 +98,6 @@ class DeclarativeInterventionBridge:
             return ResolvedIntervention(
                 intervention_id=spec.intervention_id,
                 alternatives=alternatives,
-            )
-        if isinstance(resolution, Recipe):
-            return ResolvedIntervention(
-                intervention_id=spec.intervention_id,
-                recipe=resolution,
             )
         if isinstance(resolution, NonHemOnc):
             return ResolvedIntervention(
