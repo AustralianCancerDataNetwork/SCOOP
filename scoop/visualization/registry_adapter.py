@@ -170,7 +170,6 @@ def load_visual_registry(
             )
 
     groups = {phase_id: _group_from_phase(phase) for phase_id, phase in registry.source_phases.items()}
-
     return VisualizationRegistry(
         label=registry.label,
         entries=entries,

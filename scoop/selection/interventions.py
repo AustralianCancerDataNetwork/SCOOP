@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from enum import StrEnum
 from pathlib import Path
 from typing import Mapping, TypeAlias
 
@@ -54,7 +53,7 @@ class NonHemOnc:
             raise ValueError("NonHemOnc.label cannot be empty")
 
 
-ResolutionForm: TypeAlias = PhaseRef | ProtocolRef | Choice |  NonHemOnc
+ResolutionForm: TypeAlias = PhaseRef | ProtocolRef | Choice | NonHemOnc
 
 
 @dataclass(frozen=True)

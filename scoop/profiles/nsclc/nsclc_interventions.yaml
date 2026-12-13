@@ -91,7 +91,7 @@ interventions:
   - condition_occurrence.egfr
   - condition_occurrence.pdl1_binary
   resolution:
-    phase: 
+    phase:
       id: conc_crt
 - intervention_id: sequential_crt_adjuvant_osimertinib
   requires:

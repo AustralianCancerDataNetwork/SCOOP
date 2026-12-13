@@ -3,7 +3,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 import random
 from collections.abc import Mapping
-from dataclasses import replace
 
 from ..protocols.candidates import ProtocolCandidate, RegimenCandidate, _sort_candidates
 

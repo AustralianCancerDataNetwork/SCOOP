@@ -15,7 +15,6 @@ default_range: string
 imports:
   - linkml:types
 
-
 classes:
   InterventionCatalog:
     tree_root: true

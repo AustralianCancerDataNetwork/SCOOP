@@ -384,7 +384,6 @@ def assign_regimen(condition_occurrence: Condition_Occurrence, **overrides: Any)
     )
     resolution = entry.resolution
     bundle_kwargs: dict[str, Any] = {}
-
     if isinstance(resolution, ProtocolRef):
         bundle_kwargs = {"bundle_recipe_id": resolution.protocol_id}
     elif isinstance(resolution, PhaseRef):

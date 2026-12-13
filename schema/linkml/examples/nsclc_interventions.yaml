@@ -23,7 +23,7 @@ interventions:
     requires:
       - condition_episode.crt_eligible
     resolution:
-      phase: 
+      phase:
         id: conc_crt
   - intervention_id: surgery_only
     requires:
